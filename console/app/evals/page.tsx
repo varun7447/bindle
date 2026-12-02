@@ -47,17 +47,19 @@ export default async function EvalsPage() {
 
         <Card className="quality-section-card" variant="default">
           <section aria-labelledby="checks-h">
-            <div className="section-title">
-              <h2 id="checks-h" className="h-icon">
-                <CheckCircleIcon />
-                Checks
-                <Help>Deterministic checks grade preserved runs without calling a model. Use them to define the pass/fail contract for a release.</Help>
-              </h2>
-            </div>
             {!scorers.ok ? (
-              <div style={{ padding: 18 }}>
-                <ApiErrorPanel error={scorers.error} />
-              </div>
+              <>
+                <div className="section-title">
+                  <h2 id="checks-h" className="h-icon">
+                    <CheckCircleIcon />
+                    Checks
+                    <Help>Deterministic checks grade preserved runs without calling a model. Use them to define the pass/fail contract for a release.</Help>
+                  </h2>
+                </div>
+                <div style={{ padding: 18 }}>
+                  <ApiErrorPanel error={scorers.error} />
+                </div>
+              </>
             ) : scorers.data.scorers.length === 0 ? (
               <ChecksWorkspace scorers={[]} agents={agents} canEdit={canEdit} />
             ) : (
