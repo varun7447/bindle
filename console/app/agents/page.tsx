@@ -14,6 +14,7 @@ import { topicRows, topicsSummary } from '@/lib/topics';
 import { AgentTabs } from './AgentTabs';
 import { AgentScope } from './AgentScope';
 import { PassportPanel } from './PassportPanel';
+import { ContractCenter } from './ContractCenter';
 import { Grading } from './Grading';
 import { gradingOn } from '@/lib/grading';
 import { PageHeader } from '@/components/PageHeader';
@@ -118,6 +119,14 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
       />
 
       <div className="workspace-page">
+      {agent !== undefined ? (
+        <ContractCenter
+          agent={agent}
+          checks={checks?.ok ? checks.data : undefined}
+          grading={grading?.ok ? grading.data : undefined}
+          passportsOn={passportsOn}
+        />
+      ) : null}
       <nav className="section-jump" aria-label="Agent sections">
         <span className="sub">Jump to</span>
         <a href="#versions-h">Reliability</a>
