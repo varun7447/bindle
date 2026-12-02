@@ -61,6 +61,40 @@ export async function scorerAction(_: EvalActionState, form: FormData): Promise<
   });
 }
 
+export async function bulkScorerAction(_: EvalActionState, form: FormData): Promise<EvalActionState> {
+  return run(['/evals'], async () => {
+    const ids = [...new Set(form.getAll('id').map(String).filter(Boolean))].slice(0, 100);
+    const op = s(form, 'op');
+    if (ids.length === 0) return { kind: 'error', message: 'Select at least one check.' };
+    if (!['enable', 'disable', 'delete'].includes(op)) return { kind: 'error', message: 'Choose a valid action.' };
+
+    const current = (await api.scorers()).scorers.filter((scorer) => ids.includes(scorer.id));
+    if (current.length !== ids.length) return { kind: 'error', message: 'One or more checks no longer exist. Reload the page.' };
+
+    if (op === 'delete') {
+      await Promise.all(current.map((scorer) => api.deleteScorer(scorer.id)));
+      return { kind: 'done', message: `Deleted ${current.length} check${current.length === 1 ? '' : 's'}.` };
+    }
+
+    const enabled = op === 'enable';
+    await Promise.all(
+      current
+        .filter((scorer) => scorer.enabled !== enabled)
+        .map((scorer) =>
+          api.updateScorer(scorer.id, {
+            name: scorer.name,
+            agent: scorer.agent,
+            value: scorer.value,
+            number: scorer.number,
+            case_sensitive: scorer.case_sensitive,
+            enabled,
+          }),
+        ),
+    );
+    return { kind: 'done', message: `${enabled ? 'Enabled' : 'Disabled'} ${current.length} check${current.length === 1 ? '' : 's'}.` };
+  });
+}
+
 export async function updateScorerAction(_: EvalActionState, form: FormData): Promise<EvalActionState> {
   return run(['/evals', '/agents'], async () => {
     const id = s(form, 'id');

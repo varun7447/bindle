@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useState, type ReactNode } from 'react';
+import { useActionState, useEffect, useState, type ReactNode } from 'react';
 import { Button, Modal } from '@heroui/react';
 import { KINDS } from '@/lib/evals';
 import { LayersIcon } from '@/components/Icons';
@@ -11,6 +11,7 @@ import {
   addRunAction,
   addRunsAction,
   addTracesAction,
+  bulkScorerAction,
   createDatasetAction,
   createScorerAction,
   datasetAction,
@@ -230,6 +231,45 @@ export function CheckButtons({
         Delete
       </Button>
       {state.kind === 'error' ? <Status state={state} /> : null}
+    </form>
+  );
+}
+
+export function BulkCheckActions({ ids, onClear }: { ids: string[]; onClear: () => void }) {
+  const [state, action, pending] = useActionState(bulkScorerAction, idle);
+  const completed = state.kind === 'done';
+
+  useEffect(() => {
+    if (completed) onClear();
+  }, [completed, onClear]);
+
+  return (
+    <form action={action} className="check-bulk-actions">
+      {ids.map((id) => <input key={id} type="hidden" name="id" value={id} />)}
+      <span className="check-selection-count">{ids.length} selected</span>
+      <Button type="submit" name="op" value="enable" variant="secondary" size="sm" isDisabled={pending}>
+        Enable
+      </Button>
+      <Button type="submit" name="op" value="disable" variant="secondary" size="sm" isDisabled={pending}>
+        Disable
+      </Button>
+      <Button
+        type="submit"
+        name="op"
+        value="delete"
+        variant="danger-soft"
+        size="sm"
+        isDisabled={pending}
+        onClick={(event) => {
+          if (!window.confirm(`Delete ${ids.length} selected checks?`)) event.preventDefault();
+        }}
+      >
+        Delete
+      </Button>
+      {state.kind === 'error' ? <Status state={state} /> : null}
+      <Button type="button" variant="tertiary" size="sm" onPress={onClear} isDisabled={pending}>
+        Clear
+      </Button>
     </form>
   );
 }

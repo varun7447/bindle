@@ -1,12 +1,38 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Button, Card, Input } from '@heroui/react';
+import { Button, Card, Checkbox, Input } from '@heroui/react';
 import type { Scorer } from '@/lib/evals';
 import { describeScorer } from '@/lib/evals';
 import { TanStackDataTable } from '@/components/TanStackDataTable';
 import { RouteButton } from '@/components/RouteButton';
-import { CheckButtons, EditCheckForm, NewCheckDialog } from './Forms';
+import { BulkCheckActions, CheckButtons, EditCheckForm, NewCheckDialog } from './Forms';
+
+function SelectCheckbox({
+  selected,
+  label,
+  onChange,
+}: {
+  selected: boolean;
+  label: string;
+  onChange: (selected: boolean) => void;
+}) {
+  return (
+    <Checkbox
+      variant="secondary"
+      isSelected={selected}
+      onChange={onChange}
+      aria-label={label}
+      className="table-selection-checkbox"
+    >
+      <Checkbox.Content>
+        <Checkbox.Control>
+          <Checkbox.Indicator />
+        </Checkbox.Control>
+      </Checkbox.Content>
+    </Checkbox>
+  );
+}
 
 export function ChecksHeaderActions({ agents, canEdit }: { agents: string[]; canEdit: boolean }) {
   const [creating, setCreating] = useState(false);
@@ -30,6 +56,7 @@ export function ChecksHeaderActions({ agents, canEdit }: { agents: string[]; can
 
 export function ChecksWorkspace({ scorers, agents, canEdit }: { scorers: Scorer[]; agents: string[]; canEdit: boolean }) {
   const [selectedId, setSelectedId] = useState('');
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState<'all' | 'on' | 'off'>('all');
   const visibleScorers = useMemo(() => {
@@ -41,8 +68,32 @@ export function ChecksWorkspace({ scorers, agents, canEdit }: { scorers: Scorer[
     });
   }, [query, scorers, status]);
   const selected = scorers.find((scorer) => scorer.id === selectedId);
+  const selectedVisibleIds = visibleScorers.filter((scorer) => selectedIds.has(scorer.id)).map((scorer) => scorer.id);
+  const allVisibleSelected = visibleScorers.length > 0 && selectedVisibleIds.length === visibleScorers.length;
+  const clearSelection = () => setSelectedIds(new Set());
+  const toggleSelection = (id: string, checked: boolean) => {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (checked) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  };
   const columns = useMemo(
     () => [
+      {
+        id: 'selection',
+        header: 'Select',
+        accessor: () => '',
+        width: '44px',
+        cell: (scorer: Scorer) => (
+          <SelectCheckbox
+            selected={selectedIds.has(scorer.id)}
+            label={`Select ${scorer.name}`}
+            onChange={(checked) => toggleSelection(scorer.id, checked)}
+          />
+        ),
+      },
       {
         id: 'check',
         header: 'Check',
@@ -103,7 +154,7 @@ export function ChecksWorkspace({ scorers, agents, canEdit }: { scorers: Scorer[
         ),
       },
     ],
-    [canEdit],
+    [canEdit, selectedIds],
   );
 
   useEffect(() => {
@@ -111,6 +162,14 @@ export function ChecksWorkspace({ scorers, agents, canEdit }: { scorers: Scorer[
       setSelectedId(visibleScorers[0]?.id ?? '');
     }
   }, [selectedId, visibleScorers]);
+
+  useEffect(() => {
+    const validIds = new Set(scorers.map((scorer) => scorer.id));
+    setSelectedIds((current) => {
+      const next = new Set([...current].filter((id) => validIds.has(id)));
+      return next.size === current.size ? current : next;
+    });
+  }, [scorers]);
 
   return (
     <div className="checks-workspace checks-workspace-list">
@@ -131,6 +190,32 @@ export function ChecksWorkspace({ scorers, agents, canEdit }: { scorers: Scorer[
             <option value="off">Off</option>
           </select>
         </div>
+        {canEdit && selectedVisibleIds.length > 0 ? (
+          <BulkCheckActions ids={selectedVisibleIds} onClear={clearSelection} />
+        ) : null}
+        {canEdit && visibleScorers.length > 0 ? (
+          <div className="checks-selection-tools">
+            <Button
+              type="button"
+              variant="tertiary"
+              size="sm"
+              onPress={() => {
+                if (allVisibleSelected) {
+                  setSelectedIds((current) => {
+                    const next = new Set(current);
+                    visibleScorers.forEach((scorer) => next.delete(scorer.id));
+                    return next;
+                  });
+                } else {
+                  setSelectedIds((current) => new Set([...current, ...visibleScorers.map((scorer) => scorer.id)]));
+                }
+              }}
+            >
+              {allVisibleSelected ? 'Clear visible' : 'Select visible'}
+            </Button>
+            {selectedIds.size > selectedVisibleIds.length ? <span className="sub">Filtered selections remain selected.</span> : null}
+          </div>
+        ) : null}
 
         {scorers.length === 0 ? <div className="checks-empty">No checks yet.</div> : visibleScorers.length === 0 ? (
           <div className="checks-empty">No checks match this filter.</div>

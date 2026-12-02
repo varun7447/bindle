@@ -1355,6 +1355,41 @@ button:disabled { opacity: 0.65; cursor: default; }
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
+.checks-selection-tools,
+.check-bulk-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+.checks-selection-tools {
+  justify-content: space-between;
+  padding: 0 2px;
+}
+.check-bulk-actions {
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+}
+.check-selection-count {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 650;
+  margin-right: 2px;
+}
+.table-selection-checkbox {
+  display: inline-flex;
+  min-width: 20px;
+}
+.table-selection-checkbox [data-slot='checkbox-content'] {
+  padding: 0;
+}
+.table-selection-checkbox [data-slot='checkbox-control'] {
+  margin: 0;
+}
 .checks-list { display: grid; gap: 5px; max-height: 480px; overflow-y: auto; padding-right: 4px; }
 .check-list-item {
   display: grid; gap: 5px; width: 100%; padding: 11px 12px; text-align: left; color: var(--text-2);
