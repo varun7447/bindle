@@ -2480,6 +2480,35 @@ tr.cmp-changed td { background: var(--warning-bg); }
   border-radius: var(--radius-sm);
   background: var(--surface-2);
 }
+.problem-candidate-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  margin: calc(var(--spacing) * 2) 0 calc(var(--spacing) * 3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--border);
+}
+.problem-candidate-summary > div {
+  display: grid;
+  gap: calc(var(--spacing) * .75);
+  padding: calc(var(--spacing) * 2.5) calc(var(--spacing) * 3);
+  background: var(--surface-2);
+}
+.problem-candidate-summary strong {
+  color: var(--text);
+  font-size: 18px;
+}
+.problem-candidate-summary span {
+  color: var(--text-2);
+  font-size: 12px;
+}
+@media (max-width: 640px) {
+  .problem-candidate-summary {
+    grid-template-columns: 1fr;
+  }
+}
 .contract-center-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

@@ -528,6 +528,8 @@ export function FromProblemsForm({
 }) {
   const [state, action, pending] = useActionState(addProblemsAction, idle);
   const [target, setTarget] = useState(datasets.length ? datasets[0]!.id : 'new');
+  const newSuggestions = suggestions.filter((suggestion) => !suggestion.exists);
+  const bestCoverage = suggestions.reduce((best, suggestion) => Math.max(best, suggestion.graded ? suggestion.catches / suggestion.graded : 0), 0);
   return (
     <form action={action} className="stack">
       {Object.entries(source).map(([k, v]) => (
@@ -535,8 +537,22 @@ export function FromProblemsForm({
       ))}
       <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0 }}>
         <legend className="sub" style={{ marginBottom: 6 }}>
-          Checks that would have caught these runs
+          Candidate checks
         </legend>
+        <div className="problem-candidate-summary" aria-label="Candidate check impact">
+          <div>
+            <strong>{newSuggestions.length}</strong>
+            <span>new checks to review</span>
+          </div>
+          <div>
+            <strong>{suggestions.length ? `${Math.round(bestCoverage * 100)}%` : '—'}</strong>
+            <span>best problem coverage</span>
+          </div>
+          <div>
+            <strong>{suggestions.filter((suggestion) => suggestion.exists).length}</strong>
+            <span>already configured</span>
+          </div>
+        </div>
         {suggestions.length === 0 ? (
           <div className="sub">No check would catch these runs yet: add the runs, then write a check (or send a judge score with bindle.score()).</div>
         ) : (
@@ -572,9 +588,10 @@ export function FromProblemsForm({
             Name <input name="new_name" required maxLength={80} defaultValue={defaultName} />
           </label>
         ) : null}
-        <button type="submit" className="btn btn-primary" disabled={pending}>
-          {pending ? 'Adding…' : 'Add runs and checks'}
-        </button>
+        <Button type="submit" variant="primary" className="quality-action-button" isDisabled={pending}>
+          <LayersIcon />
+          {pending ? 'Adding…' : 'Preserve runs and checks'}
+        </Button>
         <Status state={state} />
       </div>
     </form>
