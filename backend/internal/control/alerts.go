@@ -270,14 +270,51 @@ func oneRow(res sql.Result, err error) error {
 	return nil
 }
 
-// ListAlertEvents returns the most recent fired alerts.
-func (s *Store) ListAlertEvents(ctx context.Context, tenant string, limit int) (out []alerts.Event, err error) {
+// ListAlertEvents returns the most recent alert groups. Events with the same
+// rule, kind and summary are grouped so a noisy condition occupies one row
+// while preserving the latest trace and delivery state.
+func (s *Store) ListAlertEvents(ctx context.Context, tenant string, limit, offset int, since time.Time) (out []alerts.Event, total int, err error) {
 	if limit <= 0 || limit > 200 {
 		limit = 50
 	}
+	if offset < 0 {
+		offset = 0
+	}
 	err = s.inTenant(ctx, tenant, func(tx *sql.Tx) error {
-		rows, err := tx.QueryContext(ctx, `SELECT id, rule_id, kind, summary, trace_id, details, delivery, fired_at
-			FROM control.alert_events ORDER BY fired_at DESC, id LIMIT $1`, limit)
+		const grouped = `WITH ranked AS (
+			SELECT e.*,
+				ROW_NUMBER() OVER (
+					PARTITION BY e.rule_id, e.kind, e.summary
+					ORDER BY e.fired_at DESC, e.id DESC
+				) AS group_rank,
+				COUNT(*) OVER (
+					PARTITION BY e.rule_id, e.kind, e.summary
+				) AS group_count,
+				MIN(e.fired_at) OVER (
+					PARTITION BY e.rule_id, e.kind, e.summary
+				) AS group_first_fired_at
+			FROM control.alert_events e
+			WHERE e.fired_at >= $1
+		)
+		SELECT id, rule_id, kind, summary, trace_id, details, delivery, fired_at,
+			group_first_fired_at, group_count,
+			COALESCE(i.id, ''), COALESCE(i.status, 'open'),
+			COALESCE(i.assigned_to, ''), COALESCE(i.note, '')
+		FROM ranked
+		LEFT JOIN control.alert_incidents i
+			ON i.tenant_id = ranked.tenant_id
+			AND i.rule_id = ranked.rule_id
+			AND i.kind = ranked.kind
+			AND i.summary = ranked.summary
+		WHERE group_rank = 1`
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM (`+grouped+`) grouped`, since).Scan(&total); err != nil {
+			return err
+		}
+		rows, err := tx.QueryContext(ctx, `SELECT id, rule_id, kind, summary, trace_id, details, delivery, fired_at,
+			group_first_fired_at, group_count, incident_id, incident_status, assigned_to, incident_note
+			FROM (`+grouped+`) grouped
+			ORDER BY fired_at DESC, id
+			LIMIT $2 OFFSET $3`, since, limit, offset)
 		if err != nil {
 			return err
 		}
@@ -285,12 +322,86 @@ func (s *Store) ListAlertEvents(ctx context.Context, tenant string, limit int) (
 		for rows.Next() {
 			var ev alerts.Event
 			var details, delivery []byte
-			if err := rows.Scan(&ev.ID, &ev.RuleID, &ev.Kind, &ev.Summary, &ev.TraceID, &details, &delivery, &ev.FiredAt); err != nil {
+			if err := rows.Scan(&ev.ID, &ev.RuleID, &ev.Kind, &ev.Summary, &ev.TraceID, &details, &delivery,
+				&ev.FiredAt, &ev.FirstFiredAt, &ev.Occurrences, &ev.IncidentID, &ev.IncidentStatus,
+				&ev.AssignedTo, &ev.IncidentNote); err != nil {
 				return err
 			}
 			_ = json.Unmarshal(details, &ev.Details)
 			_ = json.Unmarshal(delivery, &ev.Delivery)
 			out = append(out, ev)
+		}
+		return rows.Err()
+	})
+	return out, total, err
+}
+
+func scanIncident(sc interface{ Scan(...any) error }) (alerts.Incident, error) {
+	var in alerts.Incident
+	err := sc.Scan(&in.ID, &in.RuleID, &in.Kind, &in.Summary, &in.Status, &in.AssignedTo, &in.Note,
+		&in.LastSeenAt, &in.CreatedAt, &in.UpdatedAt)
+	return in, err
+}
+
+// UpdateAlertIncident changes review state for one tenant's alert group.
+func (s *Store) UpdateAlertIncident(ctx context.Context, tenant, id string, status alerts.IncidentStatus, assignedTo, note string) (out alerts.Incident, err error) {
+	if err := alerts.ValidateIncidentUpdate(status, assignedTo, note); err != nil {
+		return alerts.Incident{}, err
+	}
+	err = s.inTenant(ctx, tenant, func(tx *sql.Tx) error {
+		out, err = scanIncident(tx.QueryRowContext(ctx, `UPDATE control.alert_incidents
+			SET status = $2, assigned_to = $3, note = $4, updated_at = now()
+			WHERE tenant_id = $1 AND id = $5
+			RETURNING id, rule_id, kind, summary, status, assigned_to, note, last_seen_at, created_at, updated_at`,
+			tenant, status, assignedTo, note, id))
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		return err
+	})
+	return out, err
+}
+
+// GetAlertIncident returns one tenant-scoped incident.
+func (s *Store) GetAlertIncident(ctx context.Context, tenant, id string) (out alerts.Incident, err error) {
+	err = s.inTenant(ctx, tenant, func(tx *sql.Tx) error {
+		out, err = scanIncident(tx.QueryRowContext(ctx, `SELECT id, rule_id, kind, summary, status, assigned_to, note, last_seen_at, created_at, updated_at
+			FROM control.alert_incidents WHERE tenant_id = $1 AND id = $2`, tenant, id))
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		return err
+	})
+	return out, err
+}
+
+// ListIncidentTraces returns representative trace IDs for a tenant incident.
+func (s *Store) ListIncidentTraces(ctx context.Context, tenant, id string, limit int) (out []string, err error) {
+	if limit <= 0 || limit > 100 {
+		limit = 100
+	}
+	err = s.inTenant(ctx, tenant, func(tx *sql.Tx) error {
+		rows, err := tx.QueryContext(ctx, `SELECT e.trace_id
+			FROM control.alert_events e
+			JOIN control.alert_incidents i
+				ON i.tenant_id = e.tenant_id
+				AND i.rule_id = e.rule_id
+				AND i.kind = e.kind
+				AND i.summary = e.summary
+			WHERE i.tenant_id = $1 AND i.id = $2 AND e.trace_id <> ''
+			GROUP BY e.trace_id
+			ORDER BY max(e.fired_at) DESC, e.trace_id
+			LIMIT $3`, tenant, id, limit)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var trace string
+			if err := rows.Scan(&trace); err != nil {
+				return err
+			}
+			out = append(out, trace)
 		}
 		return rows.Err()
 	})
@@ -331,6 +442,12 @@ func (a *AlertStore) Rules(ctx context.Context, tenant string) ([]alerts.Rule, e
 	return a.store().ListAlertRules(ctx, tenant)
 }
 
+// RecentProofs implements alerts.ProofSource without exposing proof payloads
+// to the alert worker.
+func (a *AlertStore) RecentProofs(ctx context.Context, tenant string, from, to time.Time) ([]alerts.ProofSignal, error) {
+	return a.store().RecentProofs(ctx, tenant, from, to)
+}
+
 // Channels implements alerts.Store: channels ready to deliver to.
 func (a *AlertStore) Channels(ctx context.Context, tenant string) ([]alerts.Channel, error) {
 	return a.store().DeliverableChannels(ctx, tenant)
@@ -345,6 +462,10 @@ func (a *AlertStore) RecordEvent(ctx context.Context, ev alerts.Event) (created 
 	if ev.FiredAt.IsZero() {
 		ev.FiredAt = time.Now()
 	}
+	incidentID, err := newID("in_")
+	if err != nil {
+		return false, err
+	}
 	err = a.store().inTenant(ctx, ev.TenantID, func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx, `INSERT INTO control.alert_events (id, tenant_id, rule_id, kind, fingerprint, summary, trace_id, details, fired_at)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT (rule_id, fingerprint) DO NOTHING`,
@@ -354,7 +475,14 @@ func (a *AlertStore) RecordEvent(ctx context.Context, ev alerts.Event) (created 
 		}
 		n, _ := res.RowsAffected()
 		created = n == 1
-		return nil
+		_, err = tx.ExecContext(ctx, `INSERT INTO control.alert_incidents
+			(tenant_id, id, rule_id, kind, summary, last_seen_at)
+			VALUES ($1, $2, $3, $4, $5, $6)
+			ON CONFLICT (tenant_id, rule_id, kind, summary) DO UPDATE
+			SET last_seen_at = GREATEST(control.alert_incidents.last_seen_at, EXCLUDED.last_seen_at),
+				updated_at = now()`,
+			ev.TenantID, incidentID, ev.RuleID, ev.Kind, ev.Summary, ev.FiredAt)
+		return err
 	})
 	return created, err
 }

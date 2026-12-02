@@ -55,6 +55,7 @@ type Server struct {
 	Config   ConfigStore   // nil disables the /api/config endpoints (503)
 	Alerting AlertingStore // nil disables the alert rule/channel endpoints (503)
 	Evals    EvalStore     // nil disables the checks and datasets endpoints (503)
+	Reviews  ReviewStore   // nil disables the human review queue (503)
 	Stops    RunStopStore  // nil disables stopping runs (503)
 	// Features lists the workspace's operator-set feature flags; nil means
 	// every flagged feature is off.
@@ -69,10 +70,15 @@ type Server struct {
 	LearningLedger vault.Appender
 	// Ship is the learning loop's phase 2: proofs, releases, shipping
 	// opt-in and kill switches (nil: 404).
-	Ship     ShipStore
-	Outcomes OutcomeAdmin   // outcome grading (feature "outcome_grading"); nil hides it (404)
-	Replay   *replay.Runner // nil disables step replay (503)
-	Prices   *cost.Table    // list prices, for replay cost
+	Ship             ShipStore
+	Outcomes         OutcomeAdmin          // outcome grading (feature "outcome_grading"); nil hides it (404)
+	Proofs           ProofStore            // immutable Proof Pack storage; nil disables persistence
+	Attestations     AttestationStore      // immutable release attestations; nil disables persistence
+	EvaluatorResults EvaluatorResultStore  // customer-run signed evaluator results; nil disables (503)
+	DataPlanes       DataPlaneStore        // deployment profiles and health; nil disables (503)
+	MgmtResolver     ManagementKeyResolver // private runtime authentication; nil disables
+	Replay           *replay.Runner        // nil disables step replay (503)
+	Prices           *cost.Table           // list prices, for replay cost
 	// AWSPrices serves Bedrock list prices; nil disables (503).
 	AWSPrices *AWSPriceList
 	// ReplayLimiter caps replays per tenant; nil uses 10 a minute.
@@ -142,6 +148,15 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("GET /api/agents/topics", s.agentTopics)
 	api.HandleFunc("GET /api/security", s.securitySignals)
 	s.evalRoutes(api)
+	api.HandleFunc("GET /api/evidence-map", s.evidenceMap)
+	api.HandleFunc("POST /api/evaluator-results", s.putEvaluatorResult)
+	api.HandleFunc("GET /api/evaluator-results/{id}", s.getEvaluatorResult)
+	api.HandleFunc("GET /api/datasets/{id}/evaluator-calibration", s.evaluatorCalibration)
+	api.HandleFunc("GET /api/data-planes", s.listDataPlanes)
+	api.HandleFunc("POST /api/data-planes", s.registerDataPlane)
+	api.HandleFunc("PUT /api/data-planes/{id}/assignment", s.assignDataPlane)
+	api.HandleFunc("PUT /api/data-planes/{id}/health", s.updateDataPlaneHealth)
+	s.reviewRoutes(api)
 	s.passportRoutes(api)
 	s.learningRoutes(api)
 	s.shipRoutes(api)
@@ -159,12 +174,14 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("POST /api/alert-channels/{id}/test", s.testAlertChannel)
 	api.HandleFunc("GET /api/alert-channels/{id}/tests/{test}", s.getChannelTest)
 	api.HandleFunc("GET /api/alert-events", s.listAlertEvents)
+	api.HandleFunc("POST /api/alert-incidents/{id}/actions", s.updateAlertIncident)
 	api.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "no such endpoint")
 	})
 
 	root := http.NewServeMux()
 	root.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok")) })
+	root.HandleFunc("PUT /internal/data-planes/{id}/health", s.dataPlaneHealth)
 	root.Handle("/api/", s.authed(api))
 	return s.recoverer(securityHeaders(root))
 }

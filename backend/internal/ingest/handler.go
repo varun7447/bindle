@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/bindle-ai/bindle/backend/internal/auth"
 	"github.com/bindle-ai/bindle/backend/internal/model"
@@ -236,9 +237,16 @@ func ApplyPolicy(p sdkconfig.Policy, steps []model.Step) []model.Step {
 		if p.Prices != nil && s.Type == model.StepLLM {
 			if _, ok := p.Prices.Lookup(s.Provider, s.Model); ok {
 				// The workspace's own price wins over list prices.
-				s.CostUSD, s.CostKnown = p.Prices.Compute(s.Provider, s.Model, s.InputTokens, s.OutputTokens, s.CachedTokens)
+				at := time.Now().UTC()
+				if s.StartUnixNano > 0 {
+					at = time.Unix(0, int64(s.StartUnixNano)).UTC()
+				}
+				s.CostUSD, s.CostKnown = p.Prices.ComputeAt(s.Provider, s.Model, s.InputTokens, s.OutputTokens, s.CachedTokens, at)
 				attrs := make(map[string]string, len(s.Attributes)+1)
 				for k, v := range s.Attributes {
+					if k == "bindle.price_as_of" || k == "bindle.price_effective_from" || k == "bindle.price_effective_to" {
+						continue
+					}
 					attrs[k] = v
 				}
 				attrs[PriceSourceAttr] = "workspace"

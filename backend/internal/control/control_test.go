@@ -598,8 +598,11 @@ func TestIntegrationEvals(t *testing.T) {
 	}
 
 	ds, err := store.CreateDataset(ctx, ma.TenantID, alice.ID, "  regressions ", "refund edge cases")
-	if err != nil || ds.Name != "regressions" {
+	if err != nil || ds.Name != "regressions" || ds.Status != "collecting" {
 		t.Fatalf("dataset: %+v %v", ds, err)
+	}
+	if ds, err = store.SetDatasetStatus(ctx, ma.TenantID, ds.ID, "ready"); err != nil || ds.Status != "ready" {
+		t.Fatalf("dataset status: %+v %v", ds, err)
 	}
 	if _, err := store.CreateDataset(ctx, ma.TenantID, alice.ID, "regressions", ""); !errors.Is(err, ErrDuplicate) {
 		t.Errorf("duplicate dataset: %v", err)

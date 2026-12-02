@@ -36,6 +36,7 @@ import (
 	"github.com/bindle-ai/bindle/backend/internal/awsv4"
 	"github.com/bindle-ai/bindle/backend/internal/control"
 	"github.com/bindle-ai/bindle/backend/internal/cost"
+	"github.com/bindle-ai/bindle/backend/internal/dataplane"
 	"github.com/bindle-ai/bindle/backend/internal/ingest"
 	"github.com/bindle-ai/bindle/backend/internal/ledger"
 	"github.com/bindle-ai/bindle/backend/internal/normalize"
@@ -144,6 +145,9 @@ func run(log *slog.Logger) error {
 		}
 		submit = &stream.Producer{Kinesis: &stream.Kinesis{Region: region, Creds: &awsv4.CredentialChain{Getenv: os.Getenv}}, Stream: name, Spool: spool}
 	} else {
+		// Local direct writes enforce the same normalized data-plane contract
+		// as the Kinesis producer before reaching OpenSearch or stdout.
+		out = &sink.Contract{Inner: out, Source: dataplane.SourceOTLP}
 		batcher := pipeline.NewBatcher(out, 50_000, 1_000, time.Second, log)
 		batcher.MaxBytes = int64(envFloat("BINDLE_BUFFER_MAX_BYTES", 256<<20))
 		go batcher.Run(ctx)

@@ -16,6 +16,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/bindle-ai/bindle/backend/internal/correlate"
@@ -74,7 +75,7 @@ func (n *Normalizer) Normalize(tenantID string, s model.Span) model.Step {
 		ServiceName:   str(res, "service.name"),
 		// The name given to bindle.init() wins: frameworks also tag spans with
 		// their own (sub-)agent names, which differ within one run.
-		AgentName:    first(str(a, "bindle.agent.name"), str(res, "bindle.agent.name"), str(a, "gen_ai.agent.name")),
+		AgentName:    first(str(a, "bindle.agent.name"), str(res, "bindle.agent.name"), str(a, "gen_ai.agent.name"), str(a, "ibm.bob.agent.name"), str(res, "ibm.bob.agent.name")),
 		AgentVersion: first(str(a, "bindle.agent.version"), str(res, "bindle.agent.version", "service.version")),
 		SessionID:    str(a, "bindle.session.id", "session.id", "gen_ai.conversation.id"),
 		Environment:  str(res, "deployment.environment.name", "deployment.environment"),
@@ -164,11 +165,39 @@ func (n *Normalizer) Normalize(tenantID string, s model.Span) model.Step {
 	if st.Status == model.StatusFailure && st.ErrorMessage == "" {
 		st.ErrorMessage = s.StatusMessage
 	}
+	var appliedPrice *cost.Price
 	if st.Type == model.StepLLM && n.Prices != nil {
-		st.CostUSD, st.CostKnown = n.Prices.Compute(st.Provider, st.Model, st.InputTokens, st.OutputTokens, st.CachedTokens)
+		at := time.Now().UTC()
+		if s.StartUnixNano > 0 {
+			at = time.Unix(0, int64(s.StartUnixNano)).UTC()
+		}
+		if p, ok := n.Prices.LookupAt(st.Provider, st.Model, at); ok {
+			appliedPrice = &p
+			st.CostUSD, st.CostKnown = n.Prices.ComputeAt(st.Provider, st.Model, st.InputTokens, st.OutputTokens, st.CachedTokens, at)
+		}
 	}
 
 	st.Attributes = flatten(a)
+	// These are server-owned provenance fields. A payload cannot spoof them.
+	delete(st.Attributes, "bindle.price_source")
+	delete(st.Attributes, "bindle.price_as_of")
+	delete(st.Attributes, "bindle.price_effective_from")
+	delete(st.Attributes, "bindle.price_effective_to")
+	if appliedPrice != nil {
+		st.Attributes["bindle.price_source"] = "list"
+		if appliedPrice.Source != "" {
+			st.Attributes["bindle.price_source"] = appliedPrice.Source
+		}
+		if appliedPrice.AsOf != "" {
+			st.Attributes["bindle.price_as_of"] = appliedPrice.AsOf
+		}
+		if appliedPrice.EffectiveFrom != "" {
+			st.Attributes["bindle.price_effective_from"] = appliedPrice.EffectiveFrom
+		}
+		if appliedPrice.EffectiveTo != "" {
+			st.Attributes["bindle.price_effective_to"] = appliedPrice.EffectiveTo
+		}
+	}
 	// Correlation values are hashed (bound to the tenant) and the attributes
 	// that carried them are never stored.
 	corr, drop := correlate.FromAttributes(tenantID, a)
@@ -306,6 +335,8 @@ func detectFramework(scope string, res, attrs map[string]any) string {
 	}
 	sc := strings.ToLower(scope)
 	switch {
+	case strings.Contains(sc, "ibm.bob"), strings.Contains(sc, "ibm_bob"), strings.Contains(sc, "bob.telemetry"):
+		return "IBM Bob"
 	case strings.Contains(sc, "strands"):
 		return "Strands"
 	case strings.Contains(sc, "langgraph"), strings.Contains(sc, "langchain"):
@@ -328,6 +359,8 @@ func detectFramework(scope string, res, attrs map[string]any) string {
 		return "Microsoft Foundry Agent Service"
 	case sc == "ai":
 		return "Vercel AI SDK"
+	case str(attrs, "ibm.bob.framework", "bob.framework") != "":
+		return "IBM Bob"
 	case strings.HasPrefix(sc, "bindle"):
 		return "Bindle SDK"
 	}

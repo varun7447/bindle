@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { Card } from '@heroui/react';
+import { SettingsSectionHeader } from '@/components/SettingsSectionHeader';
 import { ENDPOINT_PLACEHOLDER, FRAMEWORKS, envBlock, frameworkById, ingestUrl } from '@/lib/snippets';
 import { one } from '@/lib/ids';
 import { requireSession } from '@/lib/auth';
@@ -16,11 +18,15 @@ export default async function ConnectPage({
   return (
     <>
       <div className="section-intro">
-          <div className="sub">Three steps, no agent to host. Your app sends OpenTelemetry straight to Bindle.</div>
+        <SettingsSectionHeader
+          eyebrow="Integration"
+          title="Connect an agent"
+          description="Three steps, no agent to host. Your app sends OpenTelemetry straight to Bindle."
+        />
       </div>
 
       <div className="grid-2">
-        <section className="panel">
+        <Card className="panel settings-surface-card" variant="default">
           <nav className="chips" aria-label="Framework">
             {FRAMEWORKS.map((f) => (
               <Link key={f.id} href={`/settings/connect?fw=${f.id}`} scroll={false} aria-current={f.id === fw.id ? 'true' : undefined}>
@@ -53,13 +59,13 @@ export default async function ConnectPage({
               {fw.note ? <div className="sub">{fw.note}</div> : null}
             </li>
           </ol>
-        </section>
+        </Card>
 
         <div className="stack">
-          <section className="panel" aria-label="First trace">
+          <Card className="panel settings-surface-card" variant="default" aria-label="First trace">
             <WaitForTrace />
-          </section>
-          <section className="panel">
+          </Card>
+          <Card className="panel settings-surface-card" variant="default">
             <h2>What gets captured</h2>
             <ul className="sub" style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 6 }}>
               <li>Every LLM call, tool call, retrieval, decision, retry and handoff as a step in one trace.</li>
@@ -69,7 +75,7 @@ export default async function ConnectPage({
               </li>
               <li>Export is asynchronous and bounded: if Bindle is slow or down, spans are dropped, never your agent.</li>
             </ul>
-          </section>
+          </Card>
         </div>
       </div>
     </>

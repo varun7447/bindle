@@ -1,4 +1,5 @@
 import { ApiErrorPanel, settle } from '@/components/ui';
+import { SettingsSectionHeader } from '@/components/SettingsSectionHeader';
 import { api } from '@/lib/api';
 import { requireSession } from '@/lib/auth';
 import { formatTime } from '@/lib/format';
@@ -13,10 +14,11 @@ export default async function SettingsPage() {
   return (
     <>
       <div className="section-intro">
-          <div className="sub">
-            Change how your agents send traces without redeploying. These settings are a ceiling: code can only be stricter.
-            {config.ok && config.data.updated_at ? ` Last changed ${formatTime(config.data.updated_at)}.` : ''}
-          </div>
+        <SettingsSectionHeader
+          eyebrow="Data controls"
+          title="SDK settings"
+          description={<>Change how agents send traces without redeploying. These settings are a ceiling: code can only be stricter.{config.ok && config.data.updated_at ? ` Last changed ${formatTime(config.data.updated_at)}.` : ''}</>}
+        />
       </div>
       {!config.ok ? (
         <ApiErrorPanel error={config.error} />

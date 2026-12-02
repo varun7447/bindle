@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Breadcrumbs } from '@heroui/react';
 import { notFound } from 'next/navigation';
 import { LayersIcon } from '@/components/Icons';
 import { ApiErrorPanel, settle } from '@/components/ui';
@@ -6,7 +7,10 @@ import { ApiError, api } from '@/lib/api';
 import { requireSession } from '@/lib/auth';
 import { overall, passRate } from '@/lib/evals';
 import { formatCost, formatCount, formatDuration, formatPercent, formatTime } from '@/lib/format';
-import { AddRunsForm, DatasetButtons, RemoveItemButton } from '../../Forms';
+import { DatasetItemsDataTable } from '@/components/DataTables';
+import { AddRunsForm, DatasetButtons } from '../../Forms';
+import { PageHeader } from '@/components/PageHeader';
+import { EvalsNav } from '@/components/EvalsNav';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,36 +18,56 @@ export default async function DatasetPage({ params }: { params: Promise<{ id: st
   const id = (await params).id;
   await requireSession(`/evals/datasets/${id}`);
   if (!/^ds_[0-9a-f]{20}$/.test(id)) notFound();
-  const [me, ds, evs, ins] = await Promise.all([settle(api.me()), settle(api.dataset(id)), settle(api.datasetEvals(id)), settle(api.insights('30d'))]);
+  const [me, ds, evs, calibration, ins] = await Promise.all([settle(api.me()), settle(api.dataset(id)), settle(api.datasetEvals(id)), settle(api.evaluatorCalibration(id)), settle(api.insights('30d'))]);
   if (!ds.ok && ds.error instanceof ApiError && ds.error.status === 404) notFound();
   const canDelete = me.ok && me.data.can_manage_keys;
   const agents = ins.ok ? ins.data.agents.map((a) => a.agent).filter(Boolean) : [];
   const latest = evs.ok ? evs.data.evals[0] : undefined;
   const failing = new Map<string, string[]>();
   for (const f of latest?.failures ?? []) failing.set(f.trace_id, [...(failing.get(f.trace_id) ?? []), `${f.scorer}: ${f.detail}`]);
+  const failureMessages = Object.fromEntries(failing.entries());
 
   return (
     <>
-      <div className="page-head">
-        <div>
-          <div className="sub">
-            <Link href="/evals">Evals</Link> / Dataset
-          </div>
-          <h1 className="title">
-            <span className="title-icon" aria-hidden="true">
-              <LayersIcon />
-            </span>
-            {ds.ok ? ds.data.dataset.name : 'Dataset'}
-          </h1>
-          {ds.ok && ds.data.dataset.description ? <div className="sub">{ds.data.dataset.description}</div> : null}
-        </div>
-      </div>
+      <PageHeader
+        icon={<LayersIcon />}
+        eyebrow="Preserved evidence"
+        title={ds.ok ? ds.data.dataset.name : 'Dataset'}
+        breadcrumb={
+          <Breadcrumbs>
+            <Breadcrumbs.Item href="/evals">Evals</Breadcrumbs.Item>
+            <Breadcrumbs.Item>Dataset</Breadcrumbs.Item>
+          </Breadcrumbs>
+        }
+        description={ds.ok ? ds.data.dataset.description || 'A durable collection of runs used for checks, evidence, and release comparisons.' : undefined}
+      />
+      <EvalsNav current="/evals/datasets" />
+      <div className="workspace-page">
       {!ds.ok ? (
         <ApiErrorPanel error={ds.error} />
       ) : (
         <>
           <section className="panel stack" style={{ marginBottom: 16 }}>
-            <DatasetButtons datasetId={id} canDelete={canDelete} />
+            <div className="section-title section-title-rich">
+              <div className="section-title-copy">
+                <h2>Dataset controls</h2>
+                <span className="sub">Run checks, compare versions, or manage this preserved evidence collection.</span>
+              </div>
+              <DatasetButtons datasetId={id} status={ds.data.dataset.status} canDelete={canDelete} />
+            </div>
+            {ds.data.dataset.source_incident_id ? (
+              <div className="notice" role="note">
+                <span aria-hidden="true">↗</span>
+                <div>
+                  <strong>Evidence provenance</strong>
+                  <div className="sub">
+                    Created from <Link href="/alerts">alert incident</Link>
+                    {ds.data.dataset.source_label ? ` · ${ds.data.dataset.source_label}` : ''}.
+                    {' '}The source incident and original traces remain unchanged.
+                  </div>
+                </div>
+              </div>
+            ) : null}
             {latest ? (
               <div>
                 <div className="sub" style={{ marginBottom: 6 }}>
@@ -83,71 +107,46 @@ export default async function DatasetPage({ params }: { params: Promise<{ id: st
             )}
           </section>
 
-          <section className="panel panel-flush" aria-labelledby="items-h">
-            <div className="section-title">
-              <h2 id="items-h">Runs ({formatCount(ds.data.items.length)})</h2>
-              <span className="sub">Up to 500</span>
-            </div>
-            <div style={{ padding: '10px 18px 0' }}>
-              <AddRunsForm datasetId={id} agents={agents} />
-            </div>
-            {ds.data.items.length === 0 ? (
-              <div className="empty">No runs yet. Add some with the filter above, or from a run&apos;s page.</div>
-            ) : (
-              <div style={{ overflowX: 'auto' }}>
-                <table style={{ marginTop: 8 }}>
-                  <thead>
-                    <tr>
-                      <th style={{ paddingLeft: 18 }}>Run</th>
-                      <th>Output</th>
-                      <th className="num">Steps</th>
-                      <th className="num">Cost</th>
-                      <th className="num">Duration</th>
-                      <th aria-label="Remove" />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {ds.data.items.map((it) => {
-                      const fails = failing.get(it.trace_id);
-                      return (
-                        <tr key={it.trace_id}>
-                          <td style={{ paddingLeft: 18 }} className="truncate">
-                            <Link href={`/traces/${it.trace_id}`} className="mono">
-                              {it.trace_id.slice(0, 12)}
-                            </Link>
-                            <div className="sub">
-                              {it.agent || 'Unnamed agent'}
-                              {it.version ? ` · ${it.version}` : ''}
-                              {it.failed ? ' · failed' : ''}
-                            </div>
-                            {it.source ? <div className="sub" title="Where this item came from">From {it.source}</div> : null}
-                          </td>
-                          <td style={{ maxWidth: 480 }}>
-                            <div className="clamp-2" style={{ overflowWrap: 'anywhere' }}>
-                              {it.output || <span className="sub">No output captured</span>}
-                            </div>
-                            {fails ? (
-                              <div className="sub" style={{ color: 'var(--critical-text)', marginTop: 2 }}>
-                                ✕ {fails.join(' · ')}
-                              </div>
-                            ) : null}
-                          </td>
-                          <td className="num">{formatCount(it.steps)}</td>
-                          <td className="num">{formatCost(it.cost_usd, !it.cost_known)}</td>
-                          <td className="num">{formatDuration(it.duration_ms)}</td>
-                          <td style={{ paddingRight: 18 }}>
-                            <RemoveItemButton datasetId={id} traceId={it.trace_id} />
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+          {calibration?.ok ? (
+            <section className="panel" style={{ marginBottom: 16 }} aria-labelledby="calibration-heading">
+              <div className="section-title">
+                <div>
+                  <h2 id="calibration-heading">Evaluator calibration</h2>
+                  <p className="sub">Agreement between independent evaluators on the same subject and dimension. This is a diagnostic, not a correctness verdict.</p>
+                </div>
+                <span className={`badge ${calibration.data.calibration.agreement_known ? 'badge-ok' : ''}`}>
+                  {calibration.data.calibration.agreement_known ? `${formatPercent(calibration.data.calibration.agreement_rate)} agreement` : 'Not enough overlap'}
+                </span>
               </div>
+              <div className="metric-grid">
+                <div><span className="sub">Evaluators</span><b>{formatCount(calibration.data.calibration.evaluators)}</b></div>
+                <div><span className="sub">Subjects compared</span><b>{formatCount(calibration.data.calibration.subjects)}</b></div>
+                <div><span className="sub">Pair comparisons</span><b>{formatCount(calibration.data.calibration.comparisons)}</b></div>
+                <div><span className="sub">Mean score delta</span><b>{calibration.data.calibration.score_comparisons ? formatPercent(calibration.data.calibration.mean_score_delta) : 'No score overlap'}</b></div>
+              </div>
+            </section>
+          ) : null}
+
+          <section className="panel panel-flush" aria-labelledby="items-h">
+            <div className="section-title section-title-rich">
+              <div className="section-title-copy">
+                <h2 id="items-h">Runs ({formatCount(ds.data.items.length)})</h2>
+                <span className="sub">Up to 500 preserved runs.</span>
+              </div>
+              <div className="section-title-actions">
+                {ds.data.items.length > 0 ? <AddRunsForm datasetId={id} agents={agents} placement="header" /> : null}
+              </div>
+            </div>
+            {ds.data.items.length === 0 ? <AddRunsForm datasetId={id} agents={agents} empty /> : null}
+            {ds.data.items.length === 0 ? (
+              null
+            ) : (
+              <DatasetItemsDataTable datasetId={id} items={ds.data.items} failureMessages={failureMessages} />
             )}
           </section>
         </>
       )}
+      </div>
     </>
   );
 }

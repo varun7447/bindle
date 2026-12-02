@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "framework": "Google ADK",
+  "release": "1.0.0",
+  "cases": [
+    {
+      "name": "success-workflow",
+      "span": {
+        "TraceID": "cccccccccccccccccccccccccccccccc",
+        "SpanID": "cccccccccccccccc",
+        "Name": "invoke_workflow",
+        "ScopeName": "gcp.vertex.agent",
+        "ScopeVersion": "1.0.0",
+        "Attributes": {
+          "gen_ai.operation.name": "invoke_workflow",
+          "gen_ai.agent.name": "travel-agent"
+        }
+      },
+      "expect": {
+        "type": "agent",
+        "status": "success",
+        "framework": "Google ADK",
+        "agent_name": "travel-agent"
+      }
+    },
+    {
+      "name": "failure-model-call",
+      "span": {
+        "TraceID": "cccccccccccccccccccccccccccccccc",
+        "SpanID": "cccccccccccccccc",
+        "Name": "generate_content",
+        "ScopeName": "google.adk",
+        "ScopeVersion": "1.0.0",
+        "StatusCode": 2,
+        "StatusMessage": "quota exceeded",
+        "Attributes": {
+          "gen_ai.operation.name": "generate_content",
+          "gen_ai.request.model": "test-model"
+        }
+      },
+      "expect": {
+        "type": "llm_call",
+        "status": "failure",
+        "framework": "Google ADK",
+        "error_message": "quota exceeded"
+      }
+    },
+    {
+      "name": "tool-call-redacts-content",
+      "span": {
+        "TraceID": "cccccccccccccccccccccccccccccccc",
+        "SpanID": "cccccccccccccccc",
+        "Name": "execute_tool",
+        "ScopeName": "google.adk",
+        "ScopeVersion": "1.0.0",
+        "Attributes": {
+          "gen_ai.operation.name": "execute_tool",
+          "gen_ai.tool.name": "search_flights",
+          "gen_ai.tool.call.arguments": "{\"email\":\"alice@example.com\"}",
+          "gen_ai.tool.call.result": "flight found"
+        }
+      },
+      "expect": {
+        "type": "tool_call",
+        "framework": "Google ADK",
+        "tool_name": "search_flights",
+        "input_contains": ["[REDACTED:EMAIL]"],
+        "output_contains": ["flight found"],
+        "attributes_absent": ["gen_ai.tool.call.arguments", "gen_ai.tool.call.result"]
+      }
+    },
+    {
+      "name": "message-attributes-redact-content",
+      "span": {
+        "TraceID": "cccccccccccccccccccccccccccccccc",
+        "SpanID": "cccccccccccccccc",
+        "Name": "generate_content",
+        "ScopeName": "google.adk",
+        "ScopeVersion": "1.0.0",
+        "Attributes": {
+          "gen_ai.operation.name": "generate_content",
+          "gen_ai.request.model": "test-model",
+          "gen_ai.input.messages": "[{\"role\":\"user\",\"content\":\"Help alice@example.com\"}]",
+          "gen_ai.output.messages": "[{\"role\":\"assistant\",\"content\":\"I can help\"}]"
+        }
+      },
+      "expect": {
+        "type": "llm_call",
+        "framework": "Google ADK",
+        "input_contains": ["[REDACTED:EMAIL]"],
+        "output_contains": ["I can help"],
+        "attributes_absent": ["gen_ai.input.messages", "gen_ai.output.messages"]
+      }
+    }
+  ]
+}

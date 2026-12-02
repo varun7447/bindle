@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bindle-ai/bindle/backend/internal/alerts"
 	"github.com/bindle-ai/bindle/backend/internal/control"
 	"github.com/bindle-ai/bindle/backend/internal/cost"
 	"github.com/bindle-ai/bindle/backend/internal/evals"
@@ -20,15 +22,16 @@ import (
 
 // fakeEvals is an in-memory EvalStore for one tenant.
 type fakeEvals struct {
-	scorers  []evals.Scorer
-	datasets map[string]*control.Dataset
-	items    map[string][]evals.Run
-	runs     []control.EvalRun
-	tenants  []string
+	scorers     []evals.Scorer
+	datasets    map[string]*control.Dataset
+	items       map[string][]evals.Run
+	runs        []control.EvalRun
+	experiments map[string]control.Experiment
+	tenants     []string
 }
 
 func newFakeEvals() *fakeEvals {
-	return &fakeEvals{datasets: map[string]*control.Dataset{}, items: map[string][]evals.Run{}}
+	return &fakeEvals{datasets: map[string]*control.Dataset{}, items: map[string][]evals.Run{}, experiments: map[string]control.Experiment{}}
 }
 
 func (f *fakeEvals) rec(t string) { f.tenants = append(f.tenants, t) }
@@ -77,9 +80,20 @@ func (f *fakeEvals) CreateDataset(_ context.Context, t, _, name, desc string) (c
 	if name == "" {
 		return control.Dataset{}, evals.Invalid("name must be 1-80 characters on one line")
 	}
-	d := control.Dataset{ID: "ds_" + strings.Repeat("1", 20), Name: name, Description: desc}
+	d := control.Dataset{ID: fmt.Sprintf("ds_%020x", len(f.datasets)+1), Name: name, Description: desc}
 	f.datasets[d.ID] = &d
 	return d, nil
+}
+func (f *fakeEvals) CreateDatasetFromIncident(_ context.Context, t, _, name, desc, incidentID, label string, runs []evals.Run) (control.Dataset, int, error) {
+	f.rec(t)
+	d, err := f.CreateDataset(context.Background(), t, "", name, desc)
+	if err != nil {
+		return control.Dataset{}, 0, err
+	}
+	d.Status, d.SourceIncidentID, d.SourceLabel = "collecting", incidentID, label
+	f.datasets[d.ID] = &d
+	f.items[d.ID] = append(f.items[d.ID], runs...)
+	return d, len(runs), nil
 }
 func (f *fakeEvals) ListDatasets(_ context.Context, t string) ([]control.Dataset, error) {
 	f.rec(t)
@@ -96,6 +110,50 @@ func (f *fakeEvals) GetDataset(_ context.Context, t, id string) (control.Dataset
 		return control.Dataset{}, nil, control.ErrNotFound
 	}
 	return *d, append([]evals.Run(nil), f.items[id]...), nil
+}
+func (f *fakeEvals) SetDatasetStatus(_ context.Context, t, id, status string) (control.Dataset, error) {
+	f.rec(t)
+	d, ok := f.datasets[id]
+	if !ok {
+		return control.Dataset{}, control.ErrNotFound
+	}
+	d.Status = status
+	return *d, nil
+}
+func (f *fakeEvals) CreateExperiment(_ context.Context, t, _ string, exp control.Experiment) (control.Experiment, error) {
+	f.rec(t)
+	exp.ID = fmt.Sprintf("ex_%020x", len(f.experiments)+1)
+	f.experiments[exp.ID] = exp
+	return exp, nil
+}
+func (f *fakeEvals) ListExperiments(_ context.Context, t, datasetID string) ([]control.Experiment, error) {
+	f.rec(t)
+	out := []control.Experiment{}
+	for _, exp := range f.experiments {
+		if exp.DatasetID == datasetID {
+			out = append(out, exp)
+		}
+	}
+	return out, nil
+}
+func (f *fakeEvals) GetExperiment(_ context.Context, t, id string) (control.Experiment, error) {
+	f.rec(t)
+	exp, ok := f.experiments[id]
+	if !ok {
+		return control.Experiment{}, control.ErrNotFound
+	}
+	return exp, nil
+}
+func (f *fakeEvals) RecordExperimentApproval(_ context.Context, t, _ string, id, decision, comment string) (control.ExperimentApproval, error) {
+	f.rec(t)
+	exp, ok := f.experiments[id]
+	if !ok {
+		return control.ExperimentApproval{}, control.ErrNotFound
+	}
+	if decision == "approved" && exp.Decision != "approved" {
+		return control.ExperimentApproval{}, evals.Invalid("only an approved comparison can receive release approval")
+	}
+	return control.ExperimentApproval{ID: "ea_" + strings.Repeat("0", 20), ExperimentID: id, Decision: decision, Comment: comment, EvidenceSHA256: exp.EvidenceSHA256}, nil
 }
 func (f *fakeEvals) AddDatasetItems(_ context.Context, t, id string, runs []evals.Run) (int, error) {
 	f.rec(t)
@@ -126,7 +184,7 @@ func (f *fakeEvals) ListEvalRuns(_ context.Context, t, ds string) ([]control.Eva
 }
 
 func evalServer(st *fakeStore, ev *fakeEvals) http.Handler {
-	return (&Server{Store: st, Evals: ev, Sessions: tokenResolver{"tok-a": "tenant-a", "member-tok": "tenant-a"},
+	return (&Server{Store: st, Evals: ev, Alerting: &fakeAlerting{channels: map[string]alerts.Channel{}}, Sessions: tokenResolver{"tok-a": "tenant-a", "member-tok": "tenant-a"},
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Now: func() time.Time { return now }}).Handler()
 }
 
@@ -163,6 +221,13 @@ func TestEvalsFlow(t *testing.T) {
 		t.Fatalf("dataset: %d %v", w.Code, body)
 	}
 	ds := body["id"].(string)
+	w, body = send(t, h, "POST", "/api/datasets/from-incident", "member-tok", `{"incident_id":"in_00000000000000000001"}`)
+	if w.Code != 201 || body["incident_id"] != "in_00000000000000000001" || body["added"] != float64(1) {
+		t.Fatalf("dataset from incident: %d %v", w.Code, body)
+	}
+	if w, _ := send(t, h, "PUT", "/api/datasets/"+ds+"/status", "member-tok", `{"status":"ready"}`); w.Code != 200 {
+		t.Fatalf("dataset status: %d", w.Code)
+	}
 	if w, _ := send(t, h, "POST", "/api/datasets/"+ds+"/items", "tok-a", `{"trace_ids":["nothex"]}`); w.Code != 400 {
 		t.Errorf("bad trace: %d", w.Code)
 	}
@@ -211,6 +276,24 @@ func TestEvalsFlow(t *testing.T) {
 	}
 	if w, _ := get(t, (&Server{Store: st, Sessions: tokenResolver{"tok-a": "tenant-a"}}).Handler(), "/api/scorers", "tok-a"); w.Code != 503 {
 		t.Errorf("unconfigured: %d", w.Code)
+	}
+}
+
+func TestExperimentGateAndApproval(t *testing.T) {
+	baseline := control.ExperimentMetrics{Runs: 5, Graded: 5, PassRate: 1, CustomerScores: 5, CustomerScorePassRate: 1}
+	candidate := control.ExperimentMetrics{Runs: 5, Graded: 5, PassRate: 1, CustomerScores: 5, CustomerScorePassRate: 0}
+	decision, reason := experimentDecision(baseline, candidate, 0.05, 0.1, 0.2)
+	if decision != "blocked" || !strings.Contains(reason, "customer score") {
+		t.Fatalf("customer score regression: %s %s", decision, reason)
+	}
+
+	st := &fakeStore{}
+	ev := newFakeEvals()
+	id := "ex_" + strings.Repeat("0", 20)
+	ev.experiments[id] = control.Experiment{ID: id, Decision: "approved", EvidenceSHA256: strings.Repeat("a", 64)}
+	w, body := send(t, evalServer(st, ev), "POST", "/api/experiments/"+id+"/approval", "tok-a", `{"decision":"approved","comment":"release reviewed"}`)
+	if w.Code != http.StatusCreated || body["experiment_id"] != id || body["decision"] != "approved" {
+		t.Fatalf("approval: %d %v", w.Code, body)
 	}
 }
 

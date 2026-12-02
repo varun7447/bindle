@@ -1,8 +1,10 @@
 'use client';
 
 import { useActionState, useState } from 'react';
+import { Button } from '@heroui/react';
 import { formatCost, formatCount, formatDuration } from '@/lib/format';
 import { type ReplayMessage, hasRedactions } from '@/lib/replay';
+import { HistoryIcon, MoreIcon, XCircleIcon } from '@/components/Icons';
 import { replayAction, type ReplayState } from './actions';
 
 const ROLES: ReplayMessage['role'][] = ['system', 'user', 'assistant', 'tool'];
@@ -66,9 +68,16 @@ export function ReplayForm(props: { traceId: string; stepId: string; messages: R
                   </option>
                 ))}
               </select>
-              <button type="button" className="btn btn-sm" onClick={() => setMsgs((ms) => ms.filter((_, j) => j !== i))} aria-label={`Remove turn ${i + 1}`}>
-                ✕
-              </button>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                isIconOnly
+                onPress={() => setMsgs((ms) => ms.filter((_, j) => j !== i))}
+                aria-label={`Remove turn ${i + 1}`}
+              >
+                <XCircleIcon />
+              </Button>
             </div>
             <textarea
               aria-label={`Turn ${i + 1} text`}
@@ -81,9 +90,10 @@ export function ReplayForm(props: { traceId: string; stepId: string; messages: R
           </div>
         ))}
         <div>
-          <button type="button" className="btn" onClick={() => setMsgs((ms) => [...ms, { role: 'user', content: '' }])}>
-            + Add a turn
-          </button>
+          <Button type="button" variant="secondary" onPress={() => setMsgs((ms) => [...ms, { role: 'user', content: '' }])}>
+            <MoreIcon />
+            Add turn
+          </Button>
         </div>
         <p className="sub" style={{ margin: 0 }}>
           Tool calls and results are sent as text; tool definitions aren&apos;t replayed.
@@ -91,9 +101,10 @@ export function ReplayForm(props: { traceId: string; stepId: string; messages: R
       </section>
 
       <div className="filters" style={{ marginBottom: 0 }}>
-        <button type="submit" className="btn btn-primary" disabled={pending}>
+        <Button type="submit" variant="primary" isDisabled={pending}>
+          <HistoryIcon />
           {pending ? 'Running…' : 'Run replay'}
-        </button>
+        </Button>
       </div>
       {state.kind === 'error' ? (
         <div className="notice notice-error" role="alert">

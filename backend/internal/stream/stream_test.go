@@ -10,6 +10,8 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -17,6 +19,7 @@ import (
 	"time"
 
 	"github.com/bindle-ai/bindle/backend/internal/awsv4"
+	"github.com/bindle-ai/bindle/backend/internal/dataplane"
 	"github.com/bindle-ai/bindle/backend/internal/model"
 	"github.com/bindle-ai/bindle/backend/internal/payload"
 	"github.com/bindle-ai/bindle/backend/internal/pipeline"
@@ -256,17 +259,42 @@ func TestEnvelopeInlineAndSpooled(t *testing.T) {
 		t.Fatal("oversized batch without spool must fail")
 	}
 	ptr, err := Encode(ctx, big, spool, time.Now())
-	if err != nil || len(ptr) > 200 || !strings.Contains(string(ptr), `"spool":"spool/`) {
+	if err != nil || len(ptr) > 400 || !strings.Contains(string(ptr), `"spool":"spool/`) {
 		t.Fatalf("pointer: %s %v", ptr, err)
 	}
 	out, err = Decode(ctx, ptr, spool)
 	if err != nil || out[0].Input != big[0].Input {
 		t.Fatalf("spooled roundtrip: %v", err)
 	}
-	for _, bad := range []string{`{"v":1,"spool":"../../etc/passwd"}`, `{"v":1,"spool":"tenants/x/secret"}`, `{"v":2}`, `garbage`} {
+	for _, bad := range []string{`{"v":1,"spool":"../../etc/passwd"}`, `{"v":1,"spool":"tenants/x/secret"}`, `{"v":2}`, `{"v":2,"schema":"bindle.data.v1","event_id":"evt","idempotency_key":"key","spool":"spool/2026/11/30/00000000000000000000000000000000.json.gz"}`, `garbage`} {
 		if _, err := Decode(ctx, []byte(bad), spool); err == nil {
 			t.Errorf("accepted %s", bad)
 		}
+	}
+}
+
+func TestContractFixtureRoundTripsThroughProcessorEnvelope(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("..", "dataplane", "testdata", "connector-event.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var event dataplane.Event
+	if err := json.Unmarshal(b, &event); err != nil {
+		t.Fatal(err)
+	}
+	if err := event.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	data, err := Encode(context.Background(), event.Steps, nil, event.ReceivedAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	steps, err := Decode(context.Background(), data, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(steps) != len(event.Steps) || steps[0].TraceID != event.Steps[0].TraceID {
+		t.Fatalf("roundtrip steps = %#v, want %#v", steps, event.Steps)
 	}
 }
 
@@ -338,7 +366,10 @@ func TestConsumerEndToEndWithRestartAndRetry(t *testing.T) {
 func TestConsumerReadsParentBeforeChild(t *testing.T) {
 	f, k := newFake(t, &fakeShard{id: "parent", closed: true}, &fakeShard{id: "child", parent: "parent"})
 	mk := func(id string) Record {
-		d, _ := Encode(context.Background(), []model.Step{{TenantID: "t", StepID: id}}, nil, time.Now())
+		d, err := Encode(context.Background(), []model.Step{{TenantID: "t", TraceID: "tr", StepID: id}}, nil, time.Now())
+		if err != nil {
+			t.Fatalf("encode %s: %v", id, err)
+		}
 		return Record{SequenceNumber: id, Data: d}
 	}
 	f.shards[0].records = []Record{mk("p1"), mk("p2")}

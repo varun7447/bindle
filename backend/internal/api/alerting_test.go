@@ -7,16 +7,19 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/bindle-ai/bindle/backend/internal/alerts"
 	"github.com/bindle-ai/bindle/backend/internal/control"
 )
 
 type fakeAlerting struct {
-	tenants  []string
-	channels map[string]alerts.Channel
-	tests    map[string]control.ChannelTest // by test ID
-	testOf   map[string]string              // test ID -> "tenant/channel"
+	tenants   []string
+	channels  map[string]alerts.Channel
+	tests     map[string]control.ChannelTest // by test ID
+	testOf    map[string]string              // test ID -> "tenant/channel"
+	lastSince time.Time
+	lastPage  int
 }
 
 func (f *fakeAlerting) saw(t string) { f.tenants = append(f.tenants, t) }
@@ -87,9 +90,32 @@ func (f *fakeAlerting) DeleteAlertChannel(_ context.Context, t, _ string) error 
 	f.saw(t)
 	return nil
 }
-func (f *fakeAlerting) ListAlertEvents(_ context.Context, t string, _ int) ([]alerts.Event, error) {
+func (f *fakeAlerting) ListAlertEvents(_ context.Context, t string, _ int, offset int, since time.Time) ([]alerts.Event, int, error) {
 	f.saw(t)
-	return nil, nil
+	f.lastSince = since
+	f.lastPage = offset/10 + 1
+	return nil, 0, nil
+}
+func (f *fakeAlerting) UpdateAlertIncident(_ context.Context, t, id string, status alerts.IncidentStatus, assignedTo, note string) (alerts.Incident, error) {
+	f.saw(t)
+	if id != "in_00000000000000000001" {
+		return alerts.Incident{}, control.ErrNotFound
+	}
+	return alerts.Incident{ID: id, TenantID: t, Status: status, AssignedTo: assignedTo, Note: note}, nil
+}
+func (f *fakeAlerting) GetAlertIncident(_ context.Context, t, id string) (alerts.Incident, error) {
+	f.saw(t)
+	if id != "in_00000000000000000001" {
+		return alerts.Incident{}, control.ErrNotFound
+	}
+	return alerts.Incident{ID: id, TenantID: t, Summary: "Runaway loop"}, nil
+}
+func (f *fakeAlerting) ListIncidentTraces(_ context.Context, t, id string, _ int) ([]string, error) {
+	f.saw(t)
+	if id != "in_00000000000000000001" {
+		return nil, control.ErrNotFound
+	}
+	return []string{strings.Repeat("a", 32)}, nil
 }
 
 func alertingServer(f *fakeAlerting) http.Handler {
@@ -150,6 +176,28 @@ func TestAlertingEndpoints(t *testing.T) {
 	}
 	if w, _ := send(t, h, "GET", "/api/alert-events", "tok-a", ""); w.Code != 200 {
 		t.Fatalf("events %d", w.Code)
+	}
+	if age := time.Since(f.lastSince); age < 23*time.Hour || age > 25*time.Hour {
+		t.Fatalf("default alert window: %v", age)
+	}
+	w, body = send(t, h, "GET", "/api/alert-events?window=7d", "tok-a", "")
+	if w.Code != 200 || body["window"] != "7d" || body["page"] != float64(1) || body["total"] != float64(0) {
+		t.Fatalf("seven-day alert window %d %v", w.Code, body)
+	}
+	if age := time.Since(f.lastSince); age < 6*24*time.Hour+23*time.Hour || age > 7*24*time.Hour+time.Hour {
+		t.Fatalf("seven-day since: %v", age)
+	}
+	if w, _ := send(t, h, "GET", "/api/alert-events?window=90d", "tok-a", ""); w.Code != 400 {
+		t.Fatalf("invalid alert window %d", w.Code)
+	}
+	if w, _ := send(t, h, "GET", "/api/alert-events?page=0", "tok-a", ""); w.Code != 400 {
+		t.Fatalf("invalid alert page %d", w.Code)
+	}
+	if w, _ := send(t, h, "POST", "/api/alert-incidents/in_00000000000000000001/actions", "member-tok", `{"action":"review"}`); w.Code != 200 {
+		t.Fatalf("member reviewed incident: %d", w.Code)
+	}
+	if w, _ := send(t, h, "POST", "/api/alert-incidents/bad/actions", "tok-a", `{"action":"review"}`); w.Code != 400 {
+		t.Fatalf("bad incident id accepted: %d", w.Code)
 	}
 	for _, tn := range f.tenants {
 		if tn != "tenant-a" && tn != "tenant-b" {

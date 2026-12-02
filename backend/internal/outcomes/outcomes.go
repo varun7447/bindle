@@ -72,6 +72,16 @@ type Event struct {
 	MatchedAt     *time.Time `json:"matched_at,omitempty"`
 }
 
+// MatchedOutcome is the payload-free outcome evidence attached to one trace.
+// It is used by release reconciliation; comments, correlation hashes and
+// endpoint details never leave the control plane.
+type MatchedOutcome struct {
+	TraceID    string    `json:"trace_id"`
+	Name       string    `json:"name"`
+	Success    bool      `json:"success"`
+	OccurredAt time.Time `json:"occurred_at"`
+}
+
 // MarshalJSON shows correlation keys by name only (the hashes are an
 // implementation detail and useless to a person).
 func (e Event) MarshalJSON() ([]byte, error) {

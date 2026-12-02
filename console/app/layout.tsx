@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
+import Script from 'next/script';
 import { Sidebar } from '@/components/Sidebar';
 import { authConfig } from '@/lib/auth';
 import './globals.css';
@@ -21,14 +22,14 @@ const THEME_SCRIPT = `try{var t=localStorage.getItem('bindle-theme');if(t==='lig
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${sans.variable} ${mono.variable}`} suppressHydrationWarning>
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
-      </head>
-      <body>
+      <body className="bg-background text-foreground">
         <div className="shell">
           <Sidebar signOut={authConfig() !== null} />
           <main className="main">{children}</main>
         </div>
+        <Script id="bindle-theme" strategy="beforeInteractive">
+          {THEME_SCRIPT}
+        </Script>
       </body>
     </html>
   );

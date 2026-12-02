@@ -1,0 +1,110 @@
+{
+  "version": 1,
+  "framework": "OpenTelemetry GenAI",
+  "release": "1.0.0",
+  "cases": [
+    {
+      "name": "success-chat",
+      "span": {
+        "TraceID": "ffffffffffffffffffffffffffffffff",
+        "SpanID": "ffffffffffffffff",
+        "Name": "chat",
+        "ScopeName": "opentelemetry.instrumentation.genai",
+        "ScopeVersion": "1.0.0",
+        "Attributes": {
+          "gen_ai.operation.name": "chat",
+          "gen_ai.request.model": "test-model",
+          "gen_ai.provider.name": "test-provider"
+        }
+      },
+      "expect": {
+        "type": "llm_call",
+        "status": "success",
+        "framework": "unknown",
+        "provider": "test-provider",
+        "model": "test-model"
+      }
+    },
+    {
+      "name": "failure-exception",
+      "span": {
+        "TraceID": "ffffffffffffffffffffffffffffffff",
+        "SpanID": "ffffffffffffffff",
+        "Name": "chat",
+        "ScopeName": "opentelemetry.instrumentation.genai",
+        "ScopeVersion": "1.0.0",
+        "Attributes": {
+          "gen_ai.operation.name": "chat",
+          "gen_ai.request.model": "test-model"
+        },
+        "Events": [
+          {
+            "Name": "exception",
+            "Attributes": {
+              "exception.message": "upstream unavailable"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "type": "llm_call",
+        "status": "failure",
+        "framework": "unknown",
+        "error_message": "upstream unavailable"
+      }
+    },
+    {
+      "name": "tool-call-redacts-content",
+      "span": {
+        "TraceID": "ffffffffffffffffffffffffffffffff",
+        "SpanID": "ffffffffffffffff",
+        "Name": "execute_tool",
+        "ScopeName": "opentelemetry.instrumentation.genai",
+        "ScopeVersion": "1.0.0",
+        "Attributes": {
+          "gen_ai.operation.name": "execute_tool",
+          "gen_ai.tool.name": "lookup_customer",
+          "gen_ai.tool.call.arguments": "{\"email\":\"alice@example.com\"}",
+          "gen_ai.tool.call.result": "customer found"
+        }
+      },
+      "expect": {
+        "type": "tool_call",
+        "framework": "unknown",
+        "tool_name": "lookup_customer",
+        "input_contains": ["[REDACTED:EMAIL]"],
+        "output_contains": ["customer found"],
+        "attributes_absent": ["gen_ai.tool.call.arguments", "gen_ai.tool.call.result"]
+      }
+    },
+    {
+      "name": "prompt-completion-redact-content-and-link",
+      "span": {
+        "TraceID": "ffffffffffffffffffffffffffffffff",
+        "SpanID": "ffffffffffffffff",
+        "Name": "chat",
+        "ScopeName": "opentelemetry.instrumentation.genai",
+        "ScopeVersion": "1.0.0",
+        "Attributes": {
+          "gen_ai.operation.name": "chat",
+          "gen_ai.request.model": "test-model",
+          "gen_ai.prompt": "Help alice@example.com",
+          "gen_ai.completion": "I can help"
+        },
+        "Links": [
+          {
+            "TraceID": "11111111111111111111111111111111",
+            "SpanID": "1111111111111111"
+          }
+        ]
+      },
+      "expect": {
+        "type": "llm_call",
+        "framework": "unknown",
+        "input_contains": ["[REDACTED:EMAIL]"],
+        "output_contains": ["I can help"],
+        "links": ["11111111111111111111111111111111:1111111111111111"]
+      }
+    }
+  ]
+}

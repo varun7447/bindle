@@ -1,0 +1,42 @@
+[
+  {
+    "traceId": "1-6a1f0c2b-9d3e4f5a6b7c8d9e0f1a2b3c",
+    "spanId": "1a2b3c4d5e6f7a8b",
+    "parentSpanId": "0011223344556677",
+    "name": "AgentCore.Gateway.InvokeTool",
+    "kind": "SERVER",
+    "startTimeUnixNano": "1731840000000000000",
+    "endTimeUnixNano": "1731840000025000000",
+    "attributes": [
+      {"key": "tool.name", "value": {"stringValue": "lookup_order"}},
+      {"key": "gateway.id", "value": {"stringValue": "redacted-gateway"}},
+      {"key": "aws", "value": {"kvlistValue": {"values": [
+        {"key": "operation", "value": {"kvlistValue": {"values": [
+          {"key": "name", "value": {"stringValue": "CallTool"}}
+        ]}}}
+      ]}}}
+    ],
+    "resource": {
+      "attributes": [
+        {"key": "service.name", "value": {"stringValue": "redacted-agentcore"}},
+        {"key": "cloud.provider", "value": {"stringValue": "aws"}}
+      ]
+    },
+    "scope": {"name": "AgentCore.Gateway", "version": "1"}
+  },
+  {
+    "traceId": "6a1f0c2b9d3e4f5a6b7c8d9e0f1a2b3c",
+    "spanId": "abcdef0123456789",
+    "name": "AgentCore.Policy.Authorize",
+    "kind": "INTERNAL",
+    "startTime": 1731840000000,
+    "durationNano": 1000000,
+    "attributes": {"policy.decision": "allow"},
+    "status": {"code": "STATUS_CODE_ERROR", "message": "redacted policy failure"}
+  },
+  {
+    "traceId": "not-a-trace",
+    "spanId": "ignored",
+    "name": "AgentCore.Gateway.InvokeTool"
+  }
+]

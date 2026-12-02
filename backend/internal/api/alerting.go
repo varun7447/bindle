@@ -5,6 +5,9 @@ import (
 	"errors"
 	"net/http"
 	"regexp"
+	"strconv"
+	"strings"
+	"time"
 
 	"github.com/bindle-ai/bindle/backend/internal/alerts"
 	"github.com/bindle-ai/bindle/backend/internal/control"
@@ -24,13 +27,17 @@ type AlertingStore interface {
 	CreateAlertChannel(ctx context.Context, tenant, userID string, c alerts.Channel) (alerts.Channel, string, error)
 	SetAlertChannelEnabled(ctx context.Context, tenant, id string, enabled bool) error
 	DeleteAlertChannel(ctx context.Context, tenant, id string) error
-	ListAlertEvents(ctx context.Context, tenant string, limit int) ([]alerts.Event, error)
+	ListAlertEvents(ctx context.Context, tenant string, limit, offset int, since time.Time) ([]alerts.Event, int, error)
+	UpdateAlertIncident(ctx context.Context, tenant, id string, status alerts.IncidentStatus, assignedTo, note string) (alerts.Incident, error)
+	GetAlertIncident(ctx context.Context, tenant, id string) (alerts.Incident, error)
+	ListIncidentTraces(ctx context.Context, tenant, id string, limit int) ([]string, error)
 }
 
 var (
 	ruleIDRe      = regexp.MustCompile(`^ar_[0-9a-f]{20}$`)
 	channelIDRe   = regexp.MustCompile(`^ch_[0-9a-f]{20}$`)
 	channelTestRe = regexp.MustCompile(`^ct_[0-9a-f]{20}$`)
+	incidentIDRe  = regexp.MustCompile(`^in_[0-9a-f]{20}$`)
 )
 
 func (s *Server) alertingAllowed(w http.ResponseWriter, r *http.Request, change bool) bool {
@@ -271,13 +278,98 @@ func (s *Server) listAlertEvents(w http.ResponseWriter, r *http.Request) {
 	if !s.alertingAllowed(w, r, false) {
 		return
 	}
-	evs, err := s.Alerting.ListAlertEvents(r.Context(), tenantFrom(r.Context()), 100)
+	const pageSize = 10
+	name := r.URL.Query().Get("window")
+	if name == "" {
+		name = "24h"
+	}
+	win, ok := overviewWindows[name]
+	if !ok {
+		badRequest(w, "window must be 24h, 7d or 30d")
+		return
+	}
+	page := 1
+	if raw := r.URL.Query().Get("page"); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 1 || n > 10000 {
+			badRequest(w, "page must be a positive integer")
+			return
+		}
+		page = n
+	}
+	evs, total, err := s.Alerting.ListAlertEvents(r.Context(), tenantFrom(r.Context()), pageSize, (page-1)*pageSize, s.now().Add(-win.window))
 	if err != nil {
 		s.storeError(w, r, err)
 		return
 	}
+	if total > 0 && (page-1)*pageSize >= total {
+		page = (total-1)/pageSize + 1
+		evs, total, err = s.Alerting.ListAlertEvents(r.Context(), tenantFrom(r.Context()), pageSize, (page-1)*pageSize, s.now().Add(-win.window))
+		if err != nil {
+			s.storeError(w, r, err)
+			return
+		}
+	}
 	if evs == nil {
 		evs = []alerts.Event{}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"events": evs})
+	writeJSON(w, http.StatusOK, map[string]any{
+		"window":    name,
+		"events":    evs,
+		"page":      page,
+		"page_size": pageSize,
+		"total":     total,
+	})
+}
+
+type alertIncidentActionBody struct {
+	Action string `json:"action"`
+	Note   string `json:"note"`
+}
+
+func (s *Server) updateAlertIncident(w http.ResponseWriter, r *http.Request) {
+	if !s.alertingAllowed(w, r, false) {
+		return
+	}
+	id := r.PathValue("id")
+	if !incidentIDRe.MatchString(id) {
+		badRequest(w, "invalid incident ID")
+		return
+	}
+	var body alertIncidentActionBody
+	if !decodeBody(w, r, &body) {
+		return
+	}
+	var status alerts.IncidentStatus
+	switch body.Action {
+	case "acknowledge":
+		status = alerts.IncidentAcknowledged
+	case "review":
+		status = alerts.IncidentInReview
+	case "fix":
+		status = alerts.IncidentFixed
+	case "close":
+		status = alerts.IncidentClosed
+	case "mute":
+		status = alerts.IncidentMuted
+	case "reopen":
+		status = alerts.IncidentOpen
+	default:
+		badRequest(w, "action must be acknowledge, review, fix, close, mute or reopen")
+		return
+	}
+	p := principalFrom(r.Context())
+	assignedTo := p.Email
+	if assignedTo == "" {
+		assignedTo = p.UserID
+	}
+	if assignedTo == "" {
+		assignedTo = "local developer"
+	}
+	out, err := s.Alerting.UpdateAlertIncident(r.Context(), p.TenantID, id, status, assignedTo, strings.TrimSpace(body.Note))
+	if err != nil {
+		s.alertingError(w, r, err, "incident")
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
 }

@@ -1,10 +1,11 @@
 import Link from 'next/link';
-import { CheckCircleIcon } from '@/components/Icons';
+import { CheckCircleIcon, GearIcon, LayersIcon } from '@/components/Icons';
 import { ApiErrorPanel, Help } from '@/components/ui';
 import type { Settled } from '@/components/ui';
 import { formatCount, formatPercent } from '@/lib/format';
 import { leadGrade, outcomeLabel, type GradingResponse, type OutcomeSettings } from '@/lib/grading';
 import { problemHref } from '@/lib/outcomes';
+import { RouteButton } from '@/components/RouteButton';
 
 // "Was it actually right?" on the Agents page (feature outcome_grading): what
 // happened in the business after each version's runs, next to its evals.
@@ -29,7 +30,10 @@ export function Grading({
           <CheckCircleIcon />
           Was it actually right?
         </h2>
-        <Link href="/settings/outcomes">Outcome settings →</Link>
+        <RouteButton href="/settings/outcomes" variant="secondary" size="sm">
+          <GearIcon />
+          Outcome settings
+        </RouteButton>
       </div>
       {!grading.ok ? (
         <div style={{ padding: 18 }}>
@@ -91,7 +95,10 @@ export function Grading({
             <div style={{ padding: '12px 18px 14px' }}>
               <div className="section-title" style={{ padding: 0 }}>
                 <h3 style={{ margin: 0, fontSize: 14 }}>Passed evals, then reversed</h3>
-                <Link href={problemHref({ kind: 'reversed', agent, window })}>Copy to eval dataset →</Link>
+                <RouteButton href={problemHref({ kind: 'reversed', agent, window })} variant="primary" size="sm">
+                  <LayersIcon />
+                  Copy to eval dataset
+                </RouteButton>
               </div>
               <ul className="sub" style={{ margin: '6px 0 0', paddingLeft: 18, display: 'grid', gap: 4 }}>
                 {grades.flatMap((g) =>

@@ -1,5 +1,6 @@
 // Evals: checks, datasets and results. Pure; unit-tested.
 
+
 export interface Scorer {
   id: string;
   name: string;
@@ -33,6 +34,10 @@ export interface Dataset {
   id: string;
   name: string;
   description: string;
+  status: 'collecting' | 'ready' | 'baseline' | 'archived';
+  source_incident_id?: string;
+  source_label?: string;
+  revision: number;
   items: number;
   created_at: string;
   last_eval?: EvalRun;
@@ -52,6 +57,7 @@ export interface DatasetItem {
   failed: boolean;
   /** Where the item came from, e.g. "negative feedback"; absent when added by hand. */
   source?: string;
+  source_incident_id?: string;
 }
 
 export interface VersionScore {
@@ -69,6 +75,143 @@ export interface AgentChecks {
   agent: string;
   versions: { version: string; runs_checked: number; checks: Tally[] }[];
   scores: VersionScore[];
+}
+
+export interface ExperimentMetrics {
+  version: string;
+  runs: number;
+  graded: number;
+  pass_rate: number;
+  failure_rate: number;
+  cost_per_run: number;
+  cost_known: boolean;
+  duration_ms: number;
+  checks: Tally[];
+  customer_scores: number;
+  customer_score_pass_rate: number;
+  outcome_runs: number;
+  outcome_success_rate: number;
+  contract_drift_runs: number;
+}
+
+export interface ExperimentApproval {
+  id: string;
+  experiment_id: string;
+  decision: 'approved' | 'blocked';
+  comment: string;
+  evidence_sha256: string;
+  approved_by?: string;
+  created_at: string;
+}
+
+export interface Experiment {
+  id: string;
+  dataset_id: string;
+  dataset_revision: number;
+  baseline_version: string;
+  candidate_version: string;
+  decision: 'approved' | 'blocked' | 'inconclusive';
+  reason: string;
+  max_pass_rate_drop: number;
+  max_cost_increase: number;
+  max_duration_increase: number;
+  baseline: ExperimentMetrics;
+  candidate: ExperimentMetrics;
+  evidence_sha256: string;
+  approval?: ExperimentApproval;
+  created_at: string;
+}
+
+export interface ReleaseAttestation {
+  schema: string;
+  attestation_id: string;
+  proof_id: string;
+  evidence_sha256: string;
+  decision: string;
+  completeness: string;
+  signer_id: string;
+  public_key: string;
+  issued_at: string;
+  signature: string;
+}
+
+export interface StoredReleaseAttestation {
+  attestation: ReleaseAttestation;
+  created_at: string;
+}
+
+export interface EpisodePack {
+  schema: string;
+  episode_id: string;
+  proof_id: string;
+  source_traces: string[];
+  reproduction: {
+    dataset_id: string;
+    dataset_revision: number;
+    items: number;
+    reference: string;
+  };
+  trajectory: {
+    evaluations: number;
+    evaluator_results: number;
+    review_cases: number;
+    comparison: string;
+    outcome_status: string;
+    reconciliation: string;
+  };
+  failure_attribution?: { category: string; evidence: string }[];
+  permission: {
+    contract_status: string;
+    drift_runs: number;
+    approval_status: string;
+    approved_by?: string;
+  };
+  verification: {
+    proof_verified: boolean;
+    evidence_sha256: string;
+    completeness: string;
+    decision: string;
+  };
+}
+
+export interface EvaluatorCalibration {
+  subjects: number;
+  evaluators: number;
+  comparisons: number;
+  agreements: number;
+  agreement_rate: number;
+  agreement_known: boolean;
+  mean_score_delta: number;
+  score_comparisons: number;
+}
+
+export interface ReviewCase {
+  id: string;
+  trace_id: string;
+  source: string;
+  status: 'open' | 'accepted' | 'rejected' | 'uncertain';
+  label: string;
+  comment: string;
+  outcome_success?: boolean;
+  reviewed_by?: string;
+  created_at: string;
+  reviewed_at?: string;
+}
+
+export interface ReviewQueueItem {
+  case: ReviewCase;
+  run: DatasetItem;
+}
+
+export interface ReviewStats {
+  total: number;
+  open: number;
+  accepted: number;
+  rejected: number;
+  uncertain: number;
+  reviewed: number;
+  reviewer_count: number;
+  agreement_rate: number;
 }
 
 export interface KindInfo {

@@ -210,6 +210,36 @@ func (s *Store) MatchedOutcomes(ctx context.Context, tenant string, since time.T
 	return out, err
 }
 
+// MatchedOutcomeSignals returns timestamped, payload-free outcome evidence
+// for the requested traces. It is intentionally separate from MatchedOutcomes
+// so existing grading consumers keep their smaller fact contract.
+func (s *Store) MatchedOutcomeSignals(ctx context.Context, tenant string, since time.Time, traceIDs []string) (out map[string][]outcomes.MatchedOutcome, err error) {
+	out = map[string][]outcomes.MatchedOutcome{}
+	if len(traceIDs) == 0 {
+		return out, nil
+	}
+	err = s.inTenant(ctx, tenant, func(tx *sql.Tx) error {
+		rows, err := tx.QueryContext(ctx, `SELECT t, name, success, occurred_at
+			FROM control.outcome_events, unnest(matched_traces) AS t
+			WHERE tenant_id = $1 AND status = 'matched' AND occurred_at >= $2 AND t = ANY($3)
+			ORDER BY occurred_at DESC, id`, tenant, since, pq.Array(traceIDs))
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var signal outcomes.MatchedOutcome
+			if err := rows.Scan(&signal.TraceID, &signal.Name, &signal.Success, &signal.OccurredAt); err != nil {
+				return err
+			}
+			signal.OccurredAt = signal.OccurredAt.UTC()
+			out[signal.TraceID] = append(out[signal.TraceID], signal)
+		}
+		return rows.Err()
+	})
+	return out, err
+}
+
 // OutcomeIngest is ingest's view: record events, look up webhook endpoints
 // and settings, and report an event's status. Ingest connects as its own
 // role; events are written under row-level security for their tenant.

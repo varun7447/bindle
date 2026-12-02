@@ -17,7 +17,7 @@ import type { AgentLimit, LimitsResponse } from './limits';
 import type { AWSPrice, ModelUsage, PriceOverride, PricesResponse } from './prices';
 import type { ToolHealth, VersionStats, VersionToolUsage } from './agents';
 import type { ReplayMessage, ReplayResponse } from './replay';
-import type { AgentChecks, Dataset, DatasetItem, EvalRun, Scorer } from './evals';
+import type { AgentChecks, Dataset, DatasetItem, EpisodePack, EvalRun, EvaluatorCalibration, Experiment, ExperimentApproval, ReviewQueueItem, ReviewStats, Scorer, StoredReleaseAttestation } from './evals';
 import { type Economics, type ProblemSource, type SuggestionsResponse, problemParams } from './outcomes';
 import type { Session, SessionDetail } from './sessions';
 import type { SearchHit } from './search';
@@ -39,6 +39,8 @@ import { isStepId, isTraceId } from './ids';
 import type { SDKConfig } from './sdksettings';
 import type { AlertChannel, AlertEvent, AlertRule, ChannelKind, RuleKind } from './alerting';
 import type { LedgerEntry, LedgerResult } from './ledger';
+import type { EvidenceMap } from './evidence-map';
+import type { DataPlane, DataPlaneHealth, DataPlaneProfile } from './dataplanes';
 
 export class ApiError extends Error {
   constructor(
@@ -120,10 +122,13 @@ export interface RunStop {
 const RULE_ID = /^ar_[0-9a-f]{20}$/;
 const SCORER_ID = /^sc_[0-9a-f]{20}$/;
 const DATASET_ID = /^ds_[0-9a-f]{20}$/;
+const EXPERIMENT_ID = /^ex_[0-9a-f]{20}$/;
 const CHANNEL_ID = /^ch_[0-9a-f]{20}$/;
 const CHANNEL_TEST_ID = /^ct_[0-9a-f]{20}$/;
+const INCIDENT_ID = /^in_[0-9a-f]{20}$/;
 
 const OUTCOME_ENDPOINT_ID = /^oep_[0-9a-f]{16}$/;
+const DATA_PLANE_ID = /^[a-z][a-z0-9_-]{2,63}$/;
 
 function checked(id: string, re: RegExp, what: string): string {
   if (!re.test(id)) throw new ApiError(400, 'bad_request', `Invalid ${what} ID`);
@@ -173,6 +178,20 @@ export const api = {
   prices: () => get<PricesResponse>('/api/prices'),
   savePrices: (version: number, prices: PriceOverride[]) => put<PricesResponse>('/api/prices', { version, prices }),
   awsPrices: (region: string) => get<{ region: string; prices: AWSPrice[] }>('/api/prices/aws', { region }),
+  dataPlanes: () => get<{ data_planes: DataPlane[] }>('/api/data-planes'),
+  registerDataPlane: (body: {
+    data_plane_id: string;
+    profile: DataPlaneProfile;
+    region?: string;
+    ingest_endpoint?: string;
+    retention_days?: number;
+    contract_version: string;
+    registered_at?: string;
+  }) => post<DataPlane>('/api/data-planes', { schema: 'bindle.data-plane.v1', ...body }),
+  updateDataPlaneHealth: (id: string, health: Omit<DataPlaneHealth, 'data_plane_id'>) =>
+    put<DataPlane>(`/api/data-planes/${checked(id, DATA_PLANE_ID, 'data-plane')}/health`, health),
+  assignDataPlane: (id: string) =>
+    put<DataPlane>(`/api/data-planes/${checked(id, DATA_PLANE_ID, 'data-plane')}/assignment`, {}),
   models: (window: string) => get<{ window: string; models: ModelUsage[] }>('/api/models', { window }),
   tools: (window: string) => get<{ window: string; tools: ToolHealth[] }>('/api/tools', { window }),
   agentVersions: (agent: string, window: string) => get<{ window: string; agent: string; versions: VersionStats[] }>('/api/agents/versions', { agent, window }),
@@ -184,11 +203,12 @@ export const api = {
   passports: () => get<{ passports: PassportVersion[] }>('/api/passports'),
   agentPassport: (agent: string) => get<AgentPassportResponse>('/api/agents/passport', { agent }),
   passportDrift: (window: string) => get<DriftResponse>('/api/passport-drift', { window }),
-  ledger: (agent: string, days: number, beforeSeq?: number) =>
+  ledger: (agent: string, days: number, beforeSeq?: number, limit = 25) =>
     get<{ agent: string; from: string; to: string; entries: LedgerEntry[]; next_before_seq?: number }>('/api/agents/ledger', {
       agent,
       days: String(days),
       ...(beforeSeq ? { before_seq: String(beforeSeq) } : {}),
+      ...(limit ? { limit: String(limit) } : {}),
     }),
   ledgerVerify: (agent: string, days: number) => get<{ agent: string; result: LedgerResult }>('/api/agents/ledger/verify', { agent, days: String(days) }),
   toolUsage: (agent: string, window: string) => get<{ window: string; agent: string; versions: VersionToolUsage[] }>('/api/agents/tool-usage', { agent, window }),
@@ -204,6 +224,10 @@ export const api = {
   deleteScorer: async (id: string) => del(`/api/scorers/${checked(id, SCORER_ID, 'check')}`),
   datasets: () => get<{ datasets: Dataset[] }>('/api/datasets'),
   createDataset: (name: string, description: string) => post<Dataset>('/api/datasets', { name, description }),
+  createDatasetFromIncident: (incidentId: string, name?: string) =>
+    post<{ dataset: Dataset; incident_id: string; added: number; found: number }>('/api/datasets/from-incident', { incident_id: incidentId, ...(name ? { name } : {}) }),
+  setDatasetStatus: (id: string, status: 'collecting' | 'ready' | 'baseline' | 'archived') =>
+    put<Dataset>(`/api/datasets/${checked(id, DATASET_ID, 'dataset')}/status`, { status }),
   dataset: async (id: string) => get<{ dataset: Dataset; items: DatasetItem[] }>(`/api/datasets/${checked(id, DATASET_ID, 'dataset')}`),
   deleteDataset: async (id: string) => del(`/api/datasets/${checked(id, DATASET_ID, 'dataset')}`),
   addDatasetItems: async (id: string, traceIds: string[]) =>
@@ -214,6 +238,29 @@ export const api = {
   },
   evaluateDataset: async (id: string) => post<EvalRun>(`/api/datasets/${checked(id, DATASET_ID, 'dataset')}/evaluate`, {}),
   datasetEvals: async (id: string) => get<{ evals: EvalRun[] }>(`/api/datasets/${checked(id, DATASET_ID, 'dataset')}/evals`),
+  evaluatorCalibration: async (id: string) => get<{ dataset_id: string; calibration: EvaluatorCalibration }>(`/api/datasets/${checked(id, DATASET_ID, 'dataset')}/evaluator-calibration`),
+  evidenceMap: async (datasetId: string, filters: { agent?: string; version?: string; experiment?: string; revision?: string } = {}) =>
+    get<EvidenceMap>('/api/evidence-map', { dataset_id: checked(datasetId, DATASET_ID, 'dataset'), ...filters }),
+  experiments: async (datasetId: string) => get<{ experiments: Experiment[] }>('/api/experiments', { dataset_id: checked(datasetId, DATASET_ID, 'dataset') }),
+  createExperiment: (body: {
+    dataset_id: string;
+    baseline_version: string;
+    candidate_version: string;
+    max_pass_rate_drop?: number;
+    max_cost_increase?: number;
+    max_duration_increase?: number;
+  }) => post<Experiment>('/api/experiments', body),
+  experiment: async (id: string) => get<Experiment>(`/api/experiments/${checked(id, EXPERIMENT_ID, 'experiment')}`),
+  experimentAttestation: async (id: string) => get<StoredReleaseAttestation>(`/api/experiments/${checked(id, EXPERIMENT_ID, 'experiment')}/attestation`),
+  experimentEpisode: async (id: string) => get<EpisodePack>(`/api/experiments/${checked(id, EXPERIMENT_ID, 'experiment')}/episode/export`),
+  approveExperiment: async (id: string, decision: 'approved' | 'blocked', comment: string) =>
+    post<ExperimentApproval>(`/api/experiments/${checked(id, EXPERIMENT_ID, 'experiment')}/approval`, { decision, comment }),
+  reviewQueue: (status: string = 'open', source: string = 'all') => get<{ window: string; source: string; cases: ReviewQueueItem[]; stats: ReviewStats }>('/api/review-queue', { status, source, limit: '50' }),
+  reviewHistory: (id: string) => get<{ case_id: string; decisions: object[] }>(`/api/review-cases/${id}/history`),
+  decideReviewCase: (id: string, body: { decision: 'accepted' | 'rejected' | 'uncertain'; label: string; comment: string; outcome_success?: boolean }) =>
+    post<{ case: ReviewQueueItem['case']; decision: object }>(`/api/review-cases/${id}/decision`, body),
+  promoteReviewCase: (id: string, datasetId: string) =>
+    post<{ added: number; trace_id: string }>(`/api/review-cases/${id}/promote`, { dataset_id: checked(datasetId, DATASET_ID, 'dataset') }),
   agentChecks: (agent: string, window: string) => get<AgentChecks>('/api/agents/checks', { agent, window }),
   economics: (window: string) => get<{ window: string; agents: Economics[] }>('/api/economics', { window }),
   grading: (window: string, agent?: string) => get<GradingResponse>('/api/agents/grading', agent ? { window, agent } : { window }),
@@ -252,7 +299,13 @@ export const api = {
     post<ChannelTest>(`/api/alert-channels/${checked(id, CHANNEL_ID, 'channel')}/test`, {}),
   channelTest: async (id: string, testId: string) =>
     get<ChannelTest>(`/api/alert-channels/${checked(id, CHANNEL_ID, 'channel')}/tests/${checked(testId, CHANNEL_TEST_ID, 'test')}`),
-  alertEvents: () => get<{ events: AlertEvent[] }>('/api/alert-events'),
+  alertEvents: (window: string, page = 1) =>
+    get<{ window: string; events: AlertEvent[]; page: number; page_size: number; total: number }>('/api/alert-events', {
+      window,
+      page: String(page),
+    }),
+  alertIncidentAction: (id: string, action: 'acknowledge' | 'review' | 'fix' | 'close' | 'mute' | 'reopen', note?: string) =>
+    post<{ id: string; status: string }>(`/api/alert-incidents/${checked(id, INCIDENT_ID, 'incident')}/actions`, { action, note }),
   // Learning loop (404 unless the workspace has the learning_loop feature).
   lessons: (agent?: string) => get<LessonsResponse>('/api/lessons', agent !== undefined ? { agent } : {}),
   vault: (agent: string) => get<VaultResponse>('/api/vault', { agent }),

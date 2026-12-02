@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Breadcrumbs } from '@heroui/react';
 import { LayersIcon } from '@/components/Icons';
 import { ApiErrorPanel, settle } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -6,6 +7,7 @@ import { requireSession } from '@/lib/auth';
 import { formatCount } from '@/lib/format';
 import { parseProblemSource, problemParams, problemTitle } from '@/lib/outcomes';
 import { FromProblemsForm } from '../Forms';
+import { PageHeader } from '@/components/PageHeader';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,31 +19,31 @@ export default async function FromProblemsPage({ searchParams }: { searchParams:
   await requireSession(src ? `/evals/from-problems?${new URLSearchParams(problemParams(src))}` : '/evals');
 
   const head = (
-    <div className="page-head">
-      <div>
-        <div className="sub">
-          <Link href="/evals">Evals</Link> / From production
-        </div>
-        <h1 className="title">
-          <span className="title-icon" aria-hidden="true">
-            <LayersIcon />
-          </span>
-          Turn problem runs into eval cases
-        </h1>
-        <div className="sub">Copy the runs into a dataset (copies outlive trace retention) and keep checks that would have caught them.</div>
-      </div>
-    </div>
+    <PageHeader
+      icon={<LayersIcon />}
+      eyebrow="Preserved evidence"
+      title="Turn problem runs into eval cases"
+      breadcrumb={
+        <Breadcrumbs>
+          <Breadcrumbs.Item href="/evals">Evals</Breadcrumbs.Item>
+          <Breadcrumbs.Item>From production</Breadcrumbs.Item>
+        </Breadcrumbs>
+      }
+      description="Copy the runs into a dataset, keep them after trace retention, and add checks that would have caught the problem."
+    />
   );
   if (!src) {
     return (
       <>
         {head}
+        <div className="workspace-page">
         <section className="panel">
           <div className="empty">
             Nothing to add: open this from a failure on <Link href="/">Home</Link>, from <Link href="/sessions">Sessions</Link>, or from an agent on the{' '}
             <Link href="/agents">Agents</Link> page.
           </div>
         </section>
+        </div>
       </>
     );
   }
@@ -50,6 +52,7 @@ export default async function FromProblemsPage({ searchParams }: { searchParams:
   return (
     <>
       {head}
+      <div className="workspace-page">
       <section className="panel stack">
         <h2 style={{ margin: 0, fontSize: 15 }}>{title}</h2>
         {!sugg.ok ? (
@@ -81,6 +84,7 @@ export default async function FromProblemsPage({ searchParams }: { searchParams:
           </>
         )}
       </section>
+      </div>
     </>
   );
 }

@@ -70,6 +70,10 @@ func TestIntegrationAlerts(t *testing.T) {
 	if created, err := ev.RecordEvent(ctx, e); created || err != nil {
 		t.Fatalf("same fingerprint fired twice: %v %v", created, err)
 	}
+	e.ID, e.Fingerprint, e.FiredAt = "evt_2b", "cost:def", time.Now().Add(-30*time.Minute)
+	if created, err := ev.RecordEvent(ctx, e); !created || err != nil {
+		t.Fatalf("second grouped event: %v %v", created, err)
+	}
 	// A tenant can't record an event against another tenant's rule.
 	e.ID, e.TenantID, e.Fingerprint = "evt_3", mb.TenantID, "x"
 	if created, _ := ev.RecordEvent(ctx, e); created {
@@ -78,12 +82,23 @@ func TestIntegrationAlerts(t *testing.T) {
 	if err := ev.SetDelivery(ctx, ma.TenantID, "evt_1", map[string]string{ch.ID: "sent"}); err != nil {
 		t.Fatal(err)
 	}
-	events, err := store.ListAlertEvents(ctx, ma.TenantID, 10)
-	if err != nil || len(events) != 1 || events[0].Delivery[ch.ID] != "sent" || events[0].TraceID != "abc" {
-		t.Fatalf("events: %+v %v", events, err)
+	events, total, err := store.ListAlertEvents(ctx, ma.TenantID, 10, 0, time.Now().Add(-time.Hour))
+	if err != nil || total != 1 || len(events) != 1 || events[0].Occurrences != 2 || events[0].Delivery[ch.ID] != "sent" || events[0].TraceID != "abc" {
+		t.Fatalf("events: %+v total=%d %v", events, total, err)
 	}
-	if evs, _ := store.ListAlertEvents(ctx, mb.TenantID, 10); len(evs) != 0 {
+	if evs, total, _ := store.ListAlertEvents(ctx, mb.TenantID, 10, 0, time.Now().Add(-time.Hour)); len(evs) != 0 || total != 0 {
 		t.Fatal("bob sees alice's events")
+	}
+	if events[0].IncidentID == "" || events[0].IncidentStatus != string(alerts.IncidentOpen) {
+		t.Fatalf("incident state: %+v", events[0])
+	}
+	incident, err := store.UpdateAlertIncident(ctx, ma.TenantID, events[0].IncidentID, alerts.IncidentInReview, "owner@example.com", "Investigating payment timeout")
+	if err != nil || incident.Status != alerts.IncidentInReview || incident.AssignedTo != "owner@example.com" {
+		t.Fatalf("update incident: %+v %v", incident, err)
+	}
+	events, _, err = store.ListAlertEvents(ctx, ma.TenantID, 10, 0, time.Now().Add(-time.Hour))
+	if err != nil || len(events) != 1 || events[0].IncidentStatus != string(alerts.IncidentInReview) || events[0].AssignedTo != "owner@example.com" {
+		t.Fatalf("updated incident state: %+v %v", events, err)
 	}
 
 	// Privileges.

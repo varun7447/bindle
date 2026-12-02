@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { BotIcon, LayersIcon } from '@/components/Icons';
+import { Button } from '@heroui/react';
+import { BotIcon, LayersIcon, ShieldIcon, SparklesIcon } from '@/components/Icons';
 import { ApiErrorPanel, Help, settle } from '@/components/ui';
 import { api } from '@/lib/api';
 import { requireSession } from '@/lib/auth';
@@ -10,7 +11,9 @@ import { STATUS_LABEL, causeLabel, isFlagged, learningOn, learningSentence, note
 import { measurementLine, releaseState, shippingSentence } from '@/lib/shipping';
 import { killSkillAction, shipSettingsAction } from './actions';
 import { AgentTabs } from '../AgentTabs';
+import { AgentScope } from '../AgentScope';
 import { VaultGraph } from './VaultGraph';
+import { PageHeader } from '@/components/PageHeader';
 
 export const dynamic = 'force-dynamic';
 
@@ -42,29 +45,21 @@ export default async function LearningPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <div className="page-head">
-        <div>
-          <h1 className="title">
-            <span className="title-icon" aria-hidden="true">
-              <BotIcon />
-            </span>
-            Agents
-          </h1>
-          <div className="sub">Learning · lessons from repeated failures, skills drafted from them, and each agent&apos;s knowledge vault</div>
-        </div>
-      </div>
+      <PageHeader
+        icon={<BotIcon />}
+        eyebrow="Governance"
+        title="Agents"
+        description="Learning · lessons from repeated failures, skills drafted from them, and each agent&apos;s knowledge vault"
+      />
 
       <AgentTabs agent={agent} current="learning" ledger={features.data.features.includes('ledger')} learning />
 
-      {choices.length > 0 ? (
-        <nav className="chips" aria-label="Agent" style={{ marginBottom: 16 }}>
-          {choices.map((a) => (
-            <Link key={a} href={`/agents/learning?${new URLSearchParams({ agent: a }).toString()}`} className="chip" aria-current={a === agent ? 'true' : undefined}>
-              {a}
-            </Link>
-          ))}
-        </nav>
-      ) : null}
+      <AgentScope
+        agents={choices}
+        agent={agent}
+        hrefForAgent={(name) => `/agents/learning?${new URLSearchParams({ agent: name }).toString()}`}
+        description="Lessons, skills, shipping, and vault data below are scoped to this agent."
+      />
 
       {!agent ? (
         <section className="panel">
@@ -170,9 +165,15 @@ export default async function LearningPage({ searchParams }: { searchParams: Pro
                   <input type="hidden" name="agent" value={agent} />
                   <input type="hidden" name="ship" value={String(!shipping.data.settings.ship)} />
                   <input type="hidden" name="kill_all" value={String(shipping.data.settings.kill_all)} />
-                  <button type="submit" className={shipping.data.settings.ship ? 'btn btn-sm' : 'btn btn-sm btn-primary'}>
-                    {shipping.data.settings.ship ? 'Stop shipping to this agent' : 'Opt in: ship approved skills'}
-                  </button>
+                  <Button
+                    type="submit"
+                    variant={shipping.data.settings.ship ? 'secondary' : 'primary'}
+                    size="sm"
+                    className="agent-action-button"
+                  >
+                    {shipping.data.settings.ship ? <ShieldIcon /> : <SparklesIcon />}
+                    {shipping.data.settings.ship ? 'Stop shipping' : 'Enable shipping'}
+                  </Button>
                 </form>
               </div>
               <div style={{ padding: '0 18px 12px' }}>
@@ -182,9 +183,10 @@ export default async function LearningPage({ searchParams }: { searchParams: Pro
                     <input type="hidden" name="agent" value={agent} />
                     <input type="hidden" name="ship" value="true" />
                     <input type="hidden" name="kill_all" value={String(!shipping.data.settings.kill_all)} />
-                    <button type="submit" className="btn btn-sm">
-                      {shipping.data.settings.kill_all ? 'Turn learned skills back on' : 'Kill switch: stop every learned skill'}
-                    </button>
+                    <Button type="submit" variant="secondary" size="sm" className="agent-action-button">
+                      <ShieldIcon />
+                      {shipping.data.settings.kill_all ? 'Enable all skills' : 'Disable all skills'}
+                    </Button>
                   </form>
                 ) : null}
               </div>
@@ -221,9 +223,10 @@ export default async function LearningPage({ searchParams }: { searchParams: Pro
                                   <input type="hidden" name="agent" value={agent} />
                                   <input type="hidden" name="path" value={r.path} />
                                   <input type="hidden" name="killed" value={String(!killed)} />
-                                  <button type="submit" className="btn btn-sm">
-                                    {killed ? 'Switch back on' : 'Switch off'}
-                                  </button>
+                                  <Button type="submit" variant="secondary" size="sm" className="agent-action-button">
+                                    <ShieldIcon />
+                                    {killed ? 'Enable' : 'Disable'}
+                                  </Button>
                                 </form>
                               ) : null}
                             </td>
@@ -294,9 +297,10 @@ export default async function LearningPage({ searchParams }: { searchParams: Pro
               </label>
               <input id="new-note" name="path" required placeholder="notes/incident-2026-11.md" pattern="[a-z0-9][a-z0-9._\-]*(/[A-Za-z0-9][A-Za-z0-9._\-]*)*\.md" />
               <input type="hidden" name="new" value="1" />
-              <button type="submit" className="btn btn-sm">
-                Write
-              </button>
+              <Button type="submit" variant="secondary" size="sm" className="agent-action-button">
+                <SparklesIcon />
+                Create note
+              </Button>
             </form>
           </section>
 

@@ -26,6 +26,8 @@ type Evaluator struct {
 	// Drift, if set, writes rate-limit and budget drift to agents' ledgers
 	// on every evaluation.
 	Drift *DriftJournal
+	// Proofs enables proof_incomplete and proof_contradiction rules.
+	Proofs ProofSource
 }
 
 // Run evaluates every interval until ctx ends.
@@ -190,6 +192,8 @@ func (e *Evaluator) detect(ctx context.Context, tenant string, r Rule) ([]Event,
 		return e.detectMore(ctx, tenant, r, now, from, limit, ev)
 	case KindPassportDrift:
 		return e.detectDrift(ctx, tenant, r, now, from, limit, ev)
+	case KindProofIncomplete, KindProofContradiction:
+		return e.detectProofs(ctx, tenant, r, now, from, limit, ev)
 	}
 	return nil, fmt.Errorf("unknown rule kind %q", r.Kind)
 }

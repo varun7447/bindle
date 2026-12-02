@@ -20,13 +20,14 @@ const MgmtKeyPrefix = "bd_mgmt_"
 
 // Management key scopes.
 const (
-	ScopePassportWrite = "passport:write"
-	ScopeVaultSync     = "vault:sync"
-	ScopeSkillsWrite   = "skills:write"
+	ScopePassportWrite   = "passport:write"
+	ScopeVaultSync       = "vault:sync"
+	ScopeSkillsWrite     = "skills:write"
+	ScopeDataPlaneHealth = "data-plane:health"
 )
 
 // Scopes lists every management key scope.
-var Scopes = []string{ScopePassportWrite, ScopeVaultSync, ScopeSkillsWrite}
+var Scopes = []string{ScopePassportWrite, ScopeVaultSync, ScopeSkillsWrite, ScopeDataPlaneHealth}
 
 // ErrInvalidScopes is returned for an empty or unknown scope list.
 var ErrInvalidScopes = errors.New("control: scopes must be one or more of " + strings.Join(Scopes, ", "))

@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
 import { ApiError, api } from '@/lib/api';
 import { assertSameOrigin } from '@/lib/auth';
 import { TEST_STILL_SENDING, isChannelKind, isRuleKind, parseRule, waitForTest, type RuleKind } from '@/lib/alerting';
@@ -89,5 +90,27 @@ export async function channelAction(_: AlertActionState, form: FormData): Promis
         return { kind: 'done', message: 'Deleted.' };
     }
     return { kind: 'error', message: 'Unknown action.' };
+  });
+}
+
+export async function incidentAction(_: AlertActionState, form: FormData): Promise<AlertActionState> {
+  const id = String(form.get('id') ?? '');
+  if (form.get('op') === 'create_dataset') {
+    let datasetID = '';
+    const out = await run(async () => {
+      const res = await api.createDatasetFromIncident(id);
+      datasetID = res.dataset.id;
+      return { kind: 'done', message: 'Dataset created.' };
+    });
+    if (datasetID) redirect(`/evals/datasets/${datasetID}`);
+    return out;
+  }
+  return run(async () => {
+    const action = form.get('op');
+    if (!['acknowledge', 'review', 'fix', 'close', 'mute', 'reopen'].includes(String(action))) {
+      return { kind: 'error', message: 'Unknown incident action.' };
+    }
+    await api.alertIncidentAction(id, action as 'acknowledge' | 'review' | 'fix' | 'close' | 'mute' | 'reopen');
+    return { kind: 'done', message: 'Incident updated.' };
   });
 }

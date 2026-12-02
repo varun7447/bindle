@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError, api, apiGet, buildUrl } from './api';
+import { paletteCommands } from './commands';
 import { diffMs, formatCost, formatCount, formatDuration, formatPercent, prettyPayload } from './format';
 import { asWindow, isStepId, isTraceId, validSince } from './ids';
 import { stepKind } from './steps';
@@ -54,6 +55,36 @@ describe('format', () => {
     expect(diffMs('2026-11-16T12:00:00.000000001Z', '2026-11-16T12:00:00Z')).toBeCloseTo(0.000001, 12);
     expect(diffMs('2026-11-16T12:00:00.5+00:00', '2026-11-16T12:00:00Z')).toBeCloseTo(500, 9);
     expect(diffMs('2026-11-16T12:00:01.25Z', '2026-11-16T12:00:00.75Z')).toBeCloseTo(500, 9);
+  });
+});
+
+describe('command palette', () => {
+  it('includes every primary and runs-related destination', () => {
+    const hrefs = new Set(paletteCommands('').map((command) => command.href));
+    expect(hrefs).toEqual(
+      new Set([
+        '/',
+        '/runs',
+        '/agents',
+        '/evals',
+        '/review',
+        '/evidence-map',
+        '/sessions',
+        '/search',
+        '/runs?status=failed',
+        '/alerts',
+        '/settings/connect',
+        '/settings/keys',
+        '/settings/sdk',
+      ]),
+    );
+  });
+
+  it('finds destinations by their user-facing names and keywords', () => {
+    expect(paletteCommands('agents')[0]).toMatchObject({ id: 'agents', href: '/agents' });
+    expect(paletteCommands('conversations')[0]).toMatchObject({ id: 'sessions', href: '/sessions' });
+    expect(paletteCommands('quality')[0]).toMatchObject({ id: 'evals', href: '/evals' });
+    expect(paletteCommands('prompts')[0]).toMatchObject({ id: 'search', href: '/search' });
   });
 });
 

@@ -20,12 +20,16 @@
 <span class="brand-word">bindle</span>
 </a>
 <nav class="navlinks nav-links-row" aria-label="Main">
-<a class="navlink navlink-current" href="features.html">Features</a>
 <a class="navlink" href="index.html">Overview</a>
+<a class="navlink navlink-current" href="features.html">Features</a>
+<a class="navlink" href="index.html#tour">Console</a>
 <a class="navlink" href="docs.html">Docs</a>
-<a class="navlink" href="https://github.com/varun7447/bindle">GitHub</a>
+<a class="navlink" href="index.html#faq">FAQ</a>
 </nav>
+<div class="nav-actions">
+<a class="btn btn-ghost" href="https://github.com/varun7447/bindle">GitHub</a>
 <a class="btn btn-primary" href="docs.html">Get started</a>
+</div>
 </div>
 </header>
 
@@ -36,7 +40,7 @@
 <p class="features-lead">Every capability below works from the same trace your agent already sends. Filter by what you're trying to do.</p>
 <div role="tablist" aria-label="Filter features" class="tabs-center">
 
-<button role="tab" class="tab on" data-filter="All" aria-selected="true" tabindex="0" type="button" aria-controls="feature-list">All <span class="tab-count">14</span></button>
+<button role="tab" class="tab on" data-filter="All" aria-selected="true" tabindex="0" type="button" aria-controls="feature-list">All <span class="tab-count">21</span></button>
 
 <button role="tab" class="tab " data-filter="Debug" aria-selected="false" tabindex="-1" type="button" aria-controls="feature-list">Debug <span class="tab-count">5</span></button>
 
@@ -44,13 +48,15 @@
 
 <button role="tab" class="tab " data-filter="Tracing" aria-selected="false" tabindex="-1" type="button" aria-controls="feature-list">Tracing <span class="tab-count">1</span></button>
 
-<button role="tab" class="tab " data-filter="Evaluate" aria-selected="false" tabindex="-1" type="button" aria-controls="feature-list">Evaluate <span class="tab-count">3</span></button>
+<button role="tab" class="tab " data-filter="Evaluate" aria-selected="false" tabindex="-1" type="button" aria-controls="feature-list">Evaluate <span class="tab-count">6</span></button>
 
-<button role="tab" class="tab " data-filter="Control" aria-selected="false" tabindex="-1" type="button" aria-controls="feature-list">Control <span class="tab-count">1</span></button>
+<button role="tab" class="tab " data-filter="Control" aria-selected="false" tabindex="-1" type="button" aria-controls="feature-list">Control <span class="tab-count">2</span></button>
 
 <button role="tab" class="tab " data-filter="Cost" aria-selected="false" tabindex="-1" type="button" aria-controls="feature-list">Cost <span class="tab-count">2</span></button>
 
 <button role="tab" class="tab " data-filter="Security" aria-selected="false" tabindex="-1" type="button" aria-controls="feature-list">Security <span class="tab-count">1</span></button>
+
+<button role="tab" class="tab " data-filter="Governance" aria-selected="false" tabindex="-1" type="button" aria-controls="feature-list">Governance <span class="tab-count">3</span></button>
 
 </div>
 </div>
@@ -96,7 +102,7 @@ INFO      Some model calls have no known price
 <div class="stack-16">
 <span class="feature-group">Debug</span>
 <h2 class="feature-title">Run details with root cause</h2>
-<p class="text-16">Opens with a summary of what the run did — calls, failures, retries, loops, time and cost. When a failure traces back to an earlier step, the summary names it and selects it.</p>
+<p class="text-16">Opens with a summary of what the run did — calls, failures, retries, loops, time and cost. When a failure traces back to an earlier step, the summary names it and selects it. Contract evidence, redaction and security signals stay visible beside the diagnosis.</p>
 <div class="stack-10">
 
 <div class="li"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="tick ic"><path d="M5 12l5 5L20 7"></path></svg><span>Empty or failed tool result that a later LLM call carried on without</span></div>
@@ -119,6 +125,7 @@ INFO      Some model calls have no known price
 
 Likely cause: step 3 — lookup_order returned
 nothing, and step 4 answered without it</pre>
+<p class="code-note">Copy a payload-free incident handoff or open the run as an eval dataset.</p>
 </div>
 </article>
 
@@ -346,6 +353,17 @@ Nothing is saved until you confirm.</pre>
 <article class="card fgrid feature" data-group="Evaluate">
 <div class="stack-16">
 <span class="feature-group">Evaluate</span>
+<h2 class="feature-title">Evidence map</h2>
+<p class="text-16">Follow the proof from a production failure to a release decision. Incidents, representative runs, human review, dataset revisions, evals and version comparisons stay connected without hiding the underlying evidence.</p>
+<div class="stack-10">
+<div class="li"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="tick ic"><path d="M3 12h18M12 3l9 9-9 9"></path></svg><span>Accessible provenance list alongside the visual map</span></div>
+</div>
+</div>
+</article>
+
+<article class="card fgrid feature" data-group="Evaluate">
+<div class="stack-16">
+<span class="feature-group">Evaluate</span>
 <h2 class="feature-title">Replay and recorded-tool cassettes</h2>
 <p class="text-16">Replay re-runs one captured LLM call with an edited prompt or another model, side by side with the original. Cassettes save a run’s input and every tool call so you can re-run your agent on a real failure without touching live systems.</p>
 <div class="stack-10">
@@ -368,6 +386,41 @@ def lookup_order(order_id: str) -&gt; dict: ...
 
 answer = my_agent(cassette.input)
 print(cassette.report())</pre>
+</div>
+</article>
+
+<article class="card fgrid feature" data-group="Evaluate">
+<div class="stack-16">
+<span class="feature-group">Evaluate</span>
+<h2 class="feature-title">Episode Packs with replay divergence</h2>
+<p class="text-16">Preserve a payload-free failure artifact that points to the exact dataset revision and traces, then compare the expected and replayed trajectory without exporting prompts, outputs or provider keys.</p>
+<div class="stack-10">
+<div class="li"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="tick ic"><path d="M4 4h16v16H4z"></path><path d="M8 12h8M12 8v8"></path></svg><span>Deterministic episode IDs and offline verification</span></div>
+<div class="li"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="tick ic"><path d="M5 6h14M5 12h8M5 18h5"></path></svg><span>Step added, removed and changed divergence categories</span></div>
+</div>
+</div>
+<div class="stack-10">
+<span class="mono mono-12">CLI</span>
+<pre class="code mono">bindle-proof replay-diff expected.json actual.json
+bindle-proof episode \
+  --replay-report replay-report.json proof.json</pre>
+</div>
+</article>
+
+<article class="card fgrid feature" data-group="Evaluate">
+<div class="stack-16">
+<span class="feature-group">Evaluate</span>
+<h2 class="feature-title">Evaluator calibration</h2>
+<p class="text-16">See whether independent evaluators agree on the same subjects and dimensions before treating a score as release evidence. Calibration is a diagnostic, never an automatic correctness verdict.</p>
+<div class="stack-10">
+<div class="li"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="tick ic"><path d="M4 5h16M4 12h16M4 19h16"></path></svg><span>Agreement rate only when evaluators overlap on a subject and dimension</span></div>
+<div class="li"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="tick ic"><circle cx="12" cy="12" r="8"></circle><path d="M12 8v4l3 2"></path></svg><span>Score distance and overlap counts preserve uncertainty</span></div>
+</div>
+</div>
+<div class="stack-10">
+<span class="mono mono-12">API</span>
+<pre class="code mono">GET /api/datasets/{id}/
+    evaluator-calibration</pre>
 </div>
 </article>
 
@@ -428,7 +481,7 @@ bindle.outcome("refund_issued",
 <div class="stack-16">
 <span class="feature-group">Cost</span>
 <h2 class="feature-title">Honest cost</h2>
-<p class="text-16">Cost comes from published list prices in backend/pricing.json (Anthropic and OpenAI, each with source and date, including long-prompt tiers), or from what your workspace actually pays. A weekly job checks the providers’ pricing pages and opens an issue on change.</p>
+<p class="text-16">Cost comes from published list prices in backend/pricing.json (Anthropic, OpenAI and effective-dated Google Gemini entries, each with source and date, including long-prompt tiers), or from what your workspace actually pays. A weekly job checks the providers’ pricing pages and opens an issue on change.</p>
 <div class="stack-10">
 
 <div class="li"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="tick ic"><path d="M5 12l5 5L20 7"></path></svg><span>Workspace prices for discounts, batch, Bedrock, Vertex, Azure or self-hosted</span></div>
@@ -444,6 +497,105 @@ bindle.outcome("refund_issued",
 <pre class="code mono">claude-…      $ list price · source · date
 bedrock/…     workspace price  (marked)
 my-local-llm  unknown — never estimated</pre>
+</div>
+</article>
+
+<article class="card fgrid feature" data-group="Governance">
+<div class="stack-16">
+<span class="feature-group">Governance</span>
+<h2 class="feature-title">Ledger and passports</h2>
+<p class="text-16">Keep an append-only, tamper-evident record of what an agent saw, decided, called and spent. Declare what each agent is allowed to do with a versioned passport, then review drift without silently blocking production.</p>
+<div class="stack-10">
+
+<div class="li"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="tick ic"><path d="M12 3v18M5 7h14M5 17h14"></path></svg><span>Per-agent SHA-256 hash chain built from already-redacted step summaries</span></div>
+
+<div class="li"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="tick ic"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z"></path><path d="m9 12 2 2 4-4"></path></svg><span>Passports declare tools, data classes, budgets, rate limits and release rights</span></div>
+
+<div class="li"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="tick ic"><path d="M4 5h16M4 12h10M4 19h6"></path></svg><span>Daily summaries, verification and drift links make review evidence easy to find</span></div>
+
+</div>
+</div>
+<div class="stack-10">
+<span class="mono mono-12">CLI and console</span>
+<pre class="code mono">bindle passport push passport.json
+
+Ledger intact for the last 30 days
+Passport drift: tool outside the declaration
+
+Observe drift first; Bindle does not
+silently block the agent.</pre>
+</div>
+</article>
+
+<article class="card fgrid feature" data-group="Control">
+<div class="stack-16">
+<span class="feature-group">Control</span>
+<h2 class="feature-title">Process-safety release policies</h2>
+<p class="text-16">Gate releases on the agent’s declared contract and trajectory evidence, not only on a final-answer pass rate. Missing evidence stays a failure to prove, never an inferred safe result.</p>
+<div class="stack-10">
+<div class="li"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="tick ic"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z"></path><path d="M8 12h8"></path></svg><span>Require no passport drift or complete process-safety evidence</span></div>
+<div class="li"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="tick ic"><path d="M5 12l4 4L19 6"></path></svg><span>Require customer-run safety and recoverability evaluations</span></div>
+</div>
+</div>
+<div class="stack-10">
+<span class="mono mono-12">CI</span>
+<pre class="code mono">bindle-proof gate \
+  --require-no-drift \
+  --require-process-safety \
+  --require-recoverability proof.json</pre>
+</div>
+</article>
+
+<article class="card fgrid feature" data-group="Governance">
+<div class="stack-16">
+<span class="feature-group">Governance</span>
+<h2 class="feature-title">Outcome grading</h2>
+<p class="text-16">Measure whether an agent was actually right, even when every step and eval passed. Correlate a run with a business identifier without storing the identifier itself, then accept late outcomes and reversals from your business system.</p>
+<div class="stack-10">
+
+<div class="li"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="tick ic"><path d="M5 12h14M12 5v14"></path></svg><span>Correlate runs with tenant-bound hashes, never raw business identifiers</span></div>
+
+<div class="li"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="tick ic"><path d="M4 12a8 8 0 1 0 16 0 8 8 0 0 0-16 0zM12 8v4l3 2"></path></svg><span>Accept outcomes later through an authenticated endpoint or signed webhook</span></div>
+
+<div class="li"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="tick ic"><path d="m5 12 4 4L19 6"></path><path d="M5 6h4M5 18h4"></path></svg><span>Reversals re-grade past runs, so “looked successful” is not the final word</span></div>
+
+</div>
+</div>
+<div class="stack-10">
+<span class="mono mono-12">Python</span>
+<pre class="code mono">bindle.correlate("ticket_id", ticket_id)
+bindle.outcome("ticket_resolved")
+
+# later, from your business system
+POST /v1/outcome-events</pre>
+</div>
+</article>
+
+<article class="card fgrid feature" data-group="Governance">
+<div class="stack-16">
+<span class="feature-group">Governance</span>
+<h2 class="feature-title">Learning loop with proof</h2>
+<p class="text-16">Turn repeated production failures into lessons and reviewable Agent Skills. Draft in your own environment, scan and check against the passport, prove the change by replaying recorded failures, then ship with rollback and kill switches.</p>
+<div class="stack-10">
+
+<div class="li"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="tick ic"><path d="M4 5h16v14H4z"></path><path d="M8 9h8M8 13h5"></path></svg><span>Lessons group repeated failures and preserve the evidence runs</span></div>
+
+<div class="li"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="tick ic"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z"></path><path d="M9 12h6M12 9v6"></path></svg><span>Security scan and passport checks run before a skill can be approved</span></div>
+
+<div class="li"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="tick ic"><path d="M4 12a8 8 0 1 0 16 0"></path><path d="M20 12V6h-6"></path></svg><span>Recorded-tool proof, measurement, automatic rollback and kill switches keep shipping reversible</span></div>
+
+</div>
+</div>
+<div class="stack-10">
+<span class="mono mono-12">Customer environment</span>
+<pre class="code mono">bindle skills draft --lesson &lt;lesson-id&gt; \
+  --writer mymodule:draft_skill --out skills
+bindle skills prove skills/refund \
+  --agent-name refund-agent --agent my_app.agent:answer
+bindle vault push --agent refund-agent \
+  --dir vault/refund-agent
+
+Bindle never holds your model keys.</pre>
 </div>
 </article>
 

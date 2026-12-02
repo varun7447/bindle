@@ -78,6 +78,7 @@ export const SCOPE_LABEL: Record<string, string> = {
   'passport:write': 'Push passports',
   'vault:sync': 'Sync the knowledge vault',
   'skills:write': 'Push skills',
+  'data-plane:health': 'Publish data-plane health',
 };
 
 export const DRIFT_LABEL: Record<string, string> = {

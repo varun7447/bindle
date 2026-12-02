@@ -3,16 +3,18 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { Button } from '@heroui/react';
 import { CommandPalette } from './CommandPalette';
 import { BindleLogo } from './Logo';
-import { BellIcon, BotIcon, CheckCircleIcon, GearIcon, HomeIcon, LogoutIcon, MoonIcon, RunsIcon, SearchIcon, SunIcon } from './Icons';
+import { BellIcon, BotIcon, CheckCircleIcon, GearIcon, HomeIcon, LogoutIcon, MoonIcon, ReviewIcon, RunsIcon, SearchIcon, SunIcon } from './Icons';
 
-// Five places to look, one place to configure.
+// Core places to investigate, one place to configure.
 const PRIMARY = [
   { href: '/', label: 'Home', icon: HomeIcon },
   { href: '/runs', label: 'Runs', icon: RunsIcon },
   { href: '/agents', label: 'Agents', icon: BotIcon },
   { href: '/evals', label: 'Evals', icon: CheckCircleIcon },
+  { href: '/review', label: 'Review', icon: ReviewIcon },
   { href: '/alerts', label: 'Alerts', icon: BellIcon },
 ];
 
@@ -60,11 +62,17 @@ export function Sidebar({ signOut }: { signOut: boolean }) {
       <Link href="/" className="brand" aria-label="Bindle home">
         <BindleLogo />
       </Link>
-      <button type="button" className="side-search" onClick={() => setPalette(true)} aria-label="Search or jump to (Ctrl+K)">
+      <Button
+        type="button"
+        variant="ghost"
+        className="side-search"
+        onPress={() => setPalette(true)}
+        aria-label="Search or jump to (Ctrl+K)"
+      >
         <SearchIcon />
         <span>Search or jump to…</span>
         <kbd>⌘K</kbd>
-      </button>
+      </Button>
       <nav aria-label="Sections">
         {PRIMARY.map(({ href, label, icon: Icon }) => (
           <Link key={href} href={href} className="nav-item" aria-current={active(href) ? 'page' : undefined}>
@@ -78,16 +86,22 @@ export function Sidebar({ signOut }: { signOut: boolean }) {
           <GearIcon />
           Settings
         </Link>
-        <button type="button" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>
+        <Button
+          type="button"
+          variant="ghost"
+          className="side-control"
+          onPress={toggleTheme}
+          aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+        >
           {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
           {theme === 'dark' ? 'Light theme' : 'Dark theme'}
-        </button>
+        </Button>
         {signOut ? (
           <form method="post" action="/auth/logout">
-            <button type="submit">
+            <Button type="submit" variant="ghost" className="side-control">
               <LogoutIcon />
               Sign out
-            </button>
+            </Button>
           </form>
         ) : null}
       </div>

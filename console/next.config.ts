@@ -2,6 +2,9 @@ import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Keep Next.js' development route indicator from covering the console
+  // sidebar, where Bindle places Settings and theme controls.
+  devIndicators: false,
   // Self-contained server for the container image (console/Dockerfile).
   output: 'standalone',
   // Old routes from before Settings were grouped.

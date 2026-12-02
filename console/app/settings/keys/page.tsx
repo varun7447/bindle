@@ -1,4 +1,5 @@
 import { ApiErrorPanel, settle } from '@/components/ui';
+import { SettingsSectionHeader } from '@/components/SettingsSectionHeader';
 import { api } from '@/lib/api';
 import { requireSession } from '@/lib/auth';
 import { formatRelative, formatTime } from '@/lib/format';
@@ -25,9 +26,11 @@ export default async function KeysPage() {
   return (
     <>
       <div className="section-intro">
-          <div className="sub">
-            Agents send traces with these keys. Bindle stores only a hash: a key is shown once, when you create or rotate it.
-          </div>
+        <SettingsSectionHeader
+          eyebrow="Access management"
+          title="Ingest keys"
+          description="Agents use these keys to send traces. Bindle stores only a hash, and a key is shown once when created or rotated."
+        />
       </div>
       {!keys.ok ? (
         <ApiErrorPanel error={keys.error} />

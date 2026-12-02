@@ -32,6 +32,10 @@ const (
 	// threshold: steps with the same security flag (prompt injection, an
 	// exposed credential, possible exfiltration) for one agent in the window
 	KindSecuritySignal = "security_signal"
+	// threshold: incomplete Proof Packs created in the window
+	KindProofIncomplete = "proof_incomplete"
+	// threshold: contradicted Proof Packs created in the window
+	KindProofContradiction = "proof_contradiction"
 )
 
 // Rule is one alert condition.
@@ -61,16 +65,74 @@ type Channel struct {
 
 // Event is a fired alert.
 type Event struct {
-	ID          string            `json:"id"`
-	TenantID    string            `json:"-"`
-	RuleID      string            `json:"rule_id"`
-	Kind        string            `json:"kind"`
-	Fingerprint string            `json:"-"`
-	Summary     string            `json:"summary"`
-	TraceID     string            `json:"trace_id,omitempty"`
-	Details     map[string]any    `json:"details"`
-	Delivery    map[string]string `json:"delivery"`
-	FiredAt     time.Time         `json:"fired_at"`
+	ID             string            `json:"id"`
+	TenantID       string            `json:"-"`
+	RuleID         string            `json:"rule_id"`
+	Kind           string            `json:"kind"`
+	Fingerprint    string            `json:"-"`
+	Summary        string            `json:"summary"`
+	TraceID        string            `json:"trace_id,omitempty"`
+	Details        map[string]any    `json:"details"`
+	Delivery       map[string]string `json:"delivery"`
+	FiredAt        time.Time         `json:"fired_at"`
+	FirstFiredAt   time.Time         `json:"first_fired_at,omitempty"`
+	Occurrences    int               `json:"occurrences,omitempty"`
+	IncidentID     string            `json:"incident_id,omitempty"`
+	IncidentStatus string            `json:"incident_status,omitempty"`
+	AssignedTo     string            `json:"assigned_to,omitempty"`
+	IncidentNote   string            `json:"incident_note,omitempty"`
+}
+
+// ProofSignal is payload-free metadata used by proof alert rules.
+type ProofSignal struct {
+	ID             string
+	Completeness   string
+	Decision       string
+	Reconciliation string
+	CreatedAt      time.Time
+}
+
+// IncidentStatus is the durable review state for an alert group.
+type IncidentStatus string
+
+const (
+	IncidentOpen         IncidentStatus = "open"
+	IncidentAcknowledged IncidentStatus = "acknowledged"
+	IncidentInReview     IncidentStatus = "in_review"
+	IncidentFixed        IncidentStatus = "fixed"
+	IncidentClosed       IncidentStatus = "closed"
+	IncidentMuted        IncidentStatus = "muted"
+)
+
+// Incident stores operator-owned review state separately from raw alert events.
+type Incident struct {
+	ID         string         `json:"id"`
+	TenantID   string         `json:"-"`
+	RuleID     string         `json:"rule_id"`
+	Kind       string         `json:"kind"`
+	Summary    string         `json:"summary"`
+	Status     IncidentStatus `json:"status"`
+	AssignedTo string         `json:"assigned_to,omitempty"`
+	Note       string         `json:"note,omitempty"`
+	LastSeenAt time.Time      `json:"last_seen_at"`
+	CreatedAt  time.Time      `json:"created_at"`
+	UpdatedAt  time.Time      `json:"updated_at"`
+}
+
+// ValidateIncidentUpdate checks the bounded fields accepted from the console.
+func ValidateIncidentUpdate(status IncidentStatus, assignedTo, note string) error {
+	switch status {
+	case IncidentOpen, IncidentAcknowledged, IncidentInReview, IncidentFixed, IncidentClosed, IncidentMuted:
+	default:
+		return invalid("invalid incident status")
+	}
+	if len(assignedTo) > 200 {
+		return invalid("incident assignee is too long")
+	}
+	if len(note) > 1000 {
+		return invalid("incident note is too long")
+	}
+	return nil
 }
 
 // InvalidError is a validation failure whose message is safe to show.
@@ -124,6 +186,10 @@ func ValidateRule(r Rule) error {
 	case KindSecuritySignal:
 		if r.Threshold < 1 || r.Threshold > 100000 || r.Threshold != float64(int(r.Threshold)) {
 			return invalid("security-signal threshold must be a whole number of flagged steps, at least 1")
+		}
+	case KindProofIncomplete, KindProofContradiction:
+		if r.Threshold < 1 || r.Threshold > 100000 || r.Threshold != float64(int(r.Threshold)) {
+			return invalid("proof alert threshold must be a whole number, at least 1")
 		}
 	case KindPassportDrift:
 		if r.Threshold < 1 || r.Threshold > 100000 || r.Threshold != float64(int(r.Threshold)) {
@@ -214,4 +280,9 @@ type Detector interface {
 	Overview(ctx context.Context, tenant string, from, to time.Time, bucket time.Duration) (*query.Overview, error)
 	Loops(ctx context.Context, tenant string, from, to time.Time, minRepeats int) ([]query.Loop, error)
 	CostlyRuns(ctx context.Context, tenant string, from, to time.Time, minCostUSD float64, limit int) ([]query.Run, error)
+}
+
+// ProofSource reads payload-free Proof Pack metadata from the control plane.
+type ProofSource interface {
+	RecentProofs(ctx context.Context, tenant string, from, to time.Time) ([]ProofSignal, error)
 }

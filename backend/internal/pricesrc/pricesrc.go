@@ -197,21 +197,31 @@ func Expected(pricingJSON []byte) (map[string][]ExpectedPrice, error) {
 		if strings.HasPrefix(k, "_") {
 			continue
 		}
-		var p map[string]any
-		if err := json.Unmarshal(v, &p); err != nil {
-			return nil, fmt.Errorf("%s: %w", k, err)
-		}
-		src, _ := p["source"].(string)
-		if src == "" {
-			continue
-		}
 		model := k
 		if i := strings.Index(k, "/"); i >= 0 {
 			model = k[i+1:]
 		}
-		for field, val := range p {
-			if f, ok := val.(float64); ok && strings.HasSuffix(field, "_per_mtok") {
-				out[src] = append(out[src], ExpectedPrice{Model: model, Value: strconv.FormatFloat(f, 'f', -1, 64), Long: strings.HasPrefix(field, "long_")})
+		var prices []map[string]any
+		if len(v) > 0 && v[0] == '[' {
+			if err := json.Unmarshal(v, &prices); err != nil {
+				return nil, fmt.Errorf("%s: %w", k, err)
+			}
+		} else {
+			var p map[string]any
+			if err := json.Unmarshal(v, &p); err != nil {
+				return nil, fmt.Errorf("%s: %w", k, err)
+			}
+			prices = []map[string]any{p}
+		}
+		for _, p := range prices {
+			src, _ := p["source"].(string)
+			if src == "" {
+				continue
+			}
+			for field, val := range p {
+				if f, ok := val.(float64); ok && strings.HasSuffix(field, "_per_mtok") {
+					out[src] = append(out[src], ExpectedPrice{Model: model, Value: strconv.FormatFloat(f, 'f', -1, 64), Long: strings.HasPrefix(field, "long_")})
+				}
 			}
 		}
 	}

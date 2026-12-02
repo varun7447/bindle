@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "framework": "LangChain/LangGraph",
+  "release": "0.6.0",
+  "cases": [
+    {
+      "name": "success-agent-run",
+      "span": {
+        "TraceID": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "SpanID": "aaaaaaaaaaaaaaaa",
+        "Name": "refund_graph",
+        "ScopeName": "langgraph",
+        "ScopeVersion": "0.6.0",
+        "Attributes": {
+          "openinference.span.kind": "CHAIN",
+          "bindle.agent.name": "refund-agent"
+        }
+      },
+      "expect": {
+        "type": "agent",
+        "status": "success",
+        "framework": "LangChain/LangGraph",
+        "agent_name": "refund-agent"
+      }
+    },
+    {
+      "name": "failure-model-call",
+      "span": {
+        "TraceID": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "SpanID": "aaaaaaaaaaaaaaaa",
+        "Name": "chat",
+        "ScopeName": "langchain",
+        "ScopeVersion": "0.6.0",
+        "StatusCode": 2,
+        "StatusMessage": "provider timeout",
+        "Attributes": {
+          "openinference.span.kind": "LLM",
+          "gen_ai.operation.name": "chat",
+          "gen_ai.request.model": "test-model",
+          "gen_ai.usage.input_tokens": 100,
+          "gen_ai.usage.output_tokens": 20
+        }
+      },
+      "expect": {
+        "type": "llm_call",
+        "status": "failure",
+        "framework": "LangChain/LangGraph",
+        "model": "test-model",
+        "error_message": "provider timeout"
+      }
+    },
+    {
+      "name": "tool-call-redacts-content",
+      "span": {
+        "TraceID": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "SpanID": "aaaaaaaaaaaaaaaa",
+        "Name": "lookup_order",
+        "ScopeName": "langgraph",
+        "ScopeVersion": "0.6.0",
+        "Attributes": {
+          "openinference.span.kind": "TOOL",
+          "tool.name": "lookup_order",
+          "input.value": "{\"email\":\"alice@example.com\"}",
+          "output.value": "order found"
+        }
+      },
+      "expect": {
+        "type": "tool_call",
+        "status": "success",
+        "framework": "LangChain/LangGraph",
+        "tool_name": "lookup_order",
+        "input_contains": ["[REDACTED:EMAIL]"],
+        "attributes_absent": ["input.value", "output.value"]
+      }
+    },
+    {
+      "name": "llm-content-redacts-user-data",
+      "span": {
+        "TraceID": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "SpanID": "aaaaaaaaaaaaaaaa",
+        "Name": "chat",
+        "ScopeName": "langgraph",
+        "ScopeVersion": "0.6.0",
+        "Attributes": {
+          "openinference.span.kind": "LLM",
+          "gen_ai.operation.name": "chat",
+          "gen_ai.request.model": "test-model",
+          "input.value": "Help alice@example.com",
+          "output.value": "I can help"
+        }
+      },
+      "expect": {
+        "type": "llm_call",
+        "framework": "LangChain/LangGraph",
+        "input_contains": ["[REDACTED:EMAIL]"],
+        "output_contains": ["I can help"]
+      }
+    }
+  ]
+}

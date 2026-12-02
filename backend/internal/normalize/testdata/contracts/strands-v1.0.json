@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "framework": "Strands",
+  "release": "1.0.0",
+  "cases": [
+    {
+      "name": "success-agent-run",
+      "span": {
+        "TraceID": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "SpanID": "bbbbbbbbbbbbbbbb",
+        "Name": "invoke_agent",
+        "ScopeName": "strands.telemetry.tracer",
+        "ScopeVersion": "1.0.0",
+        "Attributes": {
+          "gen_ai.operation.name": "invoke_agent",
+          "gen_ai.agent.name": "support-agent"
+        }
+      },
+      "expect": {
+        "type": "agent",
+        "status": "success",
+        "framework": "Strands",
+        "agent_name": "support-agent"
+      }
+    },
+    {
+      "name": "failure-model-call",
+      "span": {
+        "TraceID": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "SpanID": "bbbbbbbbbbbbbbbb",
+        "Name": "chat",
+        "ScopeName": "strands.telemetry.tracer",
+        "ScopeVersion": "1.0.0",
+        "StatusCode": 2,
+        "StatusMessage": "model unavailable",
+        "Attributes": {
+          "gen_ai.operation.name": "chat",
+          "gen_ai.request.model": "test-model"
+        }
+      },
+      "expect": {
+        "type": "llm_call",
+        "status": "failure",
+        "framework": "Strands",
+        "error_message": "model unavailable"
+      }
+    },
+    {
+      "name": "tool-call-redacts-content",
+      "span": {
+        "TraceID": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "SpanID": "bbbbbbbbbbbbbbbb",
+        "Name": "execute_tool",
+        "ScopeName": "strands.telemetry.tracer",
+        "ScopeVersion": "1.0.0",
+        "Attributes": {
+          "gen_ai.operation.name": "execute_tool",
+          "gen_ai.tool.name": "lookup_customer",
+          "gen_ai.tool.call.arguments": "{\"email\":\"alice@example.com\"}",
+          "gen_ai.tool.call.result": "customer found"
+        }
+      },
+      "expect": {
+        "type": "tool_call",
+        "framework": "Strands",
+        "tool_name": "lookup_customer",
+        "input_contains": ["[REDACTED:EMAIL]"],
+        "output_contains": ["customer found"],
+        "attributes_absent": ["gen_ai.tool.call.arguments", "gen_ai.tool.call.result"]
+      }
+    },
+    {
+      "name": "message-events-redact-content",
+      "span": {
+        "TraceID": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "SpanID": "bbbbbbbbbbbbbbbb",
+        "Name": "chat",
+        "ScopeName": "strands.telemetry.tracer",
+        "ScopeVersion": "1.0.0",
+        "Attributes": {
+          "gen_ai.operation.name": "chat",
+          "gen_ai.request.model": "test-model"
+        },
+        "Events": [
+          {
+            "Name": "gen_ai.user.message",
+            "Attributes": {
+              "content": "[{\"text\":\"Help alice@example.com\"}]"
+            }
+          },
+          {
+            "Name": "gen_ai.choice",
+            "Attributes": {
+              "message": "[{\"text\":\"I can help\"}]"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "type": "llm_call",
+        "framework": "Strands",
+        "input_contains": ["[REDACTED:EMAIL]"],
+        "output_contains": ["I can help"]
+      }
+    }
+  ]
+}

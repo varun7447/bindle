@@ -35,3 +35,17 @@ backend/vendor/
 
 # Agent worktrees (local only)
 .claude/worktrees/
+
+# Local agent material and private planning (not published)
+.agents/
+skills-lock.json
+milestones.md
+docs/plans/2026-high-value-milestones.md
+docs/plans/2026-product-family.md
+docs/plans/aws-validation-runbook.md
+docs/plans/bindle-proof-service.md
+docs/plans/data-plane-replay.md
+docs/plans/governance-testing.md
+docs/plans/governance.md
+docs/plans/product-naming.md
+docs/plans/reliability-slos.md

@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "framework": "Microsoft Agent Framework",
+  "release": "1.0.0",
+  "cases": [
+    {
+      "name": "success-agent-run",
+      "span": {
+        "TraceID": "dddddddddddddddddddddddddddddddd",
+        "SpanID": "dddddddddddddddd",
+        "Name": "invoke_agent",
+        "ScopeName": "agent_framework",
+        "ScopeVersion": "1.0.0",
+        "Attributes": {
+          "gen_ai.operation.name": "invoke_agent",
+          "gen_ai.agent.name": "claims-agent"
+        }
+      },
+      "expect": {
+        "type": "agent",
+        "status": "success",
+        "framework": "Microsoft Agent Framework",
+        "agent_name": "claims-agent"
+      }
+    },
+    {
+      "name": "failure-model-call",
+      "span": {
+        "TraceID": "dddddddddddddddddddddddddddddddd",
+        "SpanID": "dddddddddddddddd",
+        "Name": "chat",
+        "ScopeName": "agent_framework",
+        "ScopeVersion": "1.0.0",
+        "StatusCode": 2,
+        "StatusMessage": "content filter blocked response",
+        "Attributes": {
+          "gen_ai.operation.name": "chat",
+          "gen_ai.request.model": "test-model"
+        }
+      },
+      "expect": {
+        "type": "llm_call",
+        "status": "failure",
+        "framework": "Microsoft Agent Framework",
+        "error_message": "content filter blocked response"
+      }
+    },
+    {
+      "name": "tool-call-redacts-content",
+      "span": {
+        "TraceID": "dddddddddddddddddddddddddddddddd",
+        "SpanID": "dddddddddddddddd",
+        "Name": "execute_tool",
+        "ScopeName": "agent_framework",
+        "ScopeVersion": "1.0.0",
+        "Attributes": {
+          "gen_ai.operation.name": "execute_tool",
+          "gen_ai.tool.name": "get_claim",
+          "gen_ai.tool.call.arguments": "{\"email\":\"alice@example.com\"}",
+          "gen_ai.tool.call.result": "claim found"
+        }
+      },
+      "expect": {
+        "type": "tool_call",
+        "framework": "Microsoft Agent Framework",
+        "tool_name": "get_claim",
+        "input_contains": ["[REDACTED:EMAIL]"],
+        "output_contains": ["claim found"],
+        "attributes_absent": ["gen_ai.tool.call.arguments", "gen_ai.tool.call.result"]
+      }
+    },
+    {
+      "name": "message-attributes-redact-content",
+      "span": {
+        "TraceID": "dddddddddddddddddddddddddddddddd",
+        "SpanID": "dddddddddddddddd",
+        "Name": "chat",
+        "ScopeName": "agent_framework",
+        "ScopeVersion": "1.0.0",
+        "Attributes": {
+          "gen_ai.operation.name": "chat",
+          "gen_ai.request.model": "test-model",
+          "gen_ai.input.messages": "[{\"role\":\"user\",\"parts\":[{\"type\":\"text\",\"content\":\"Help alice@example.com\"}]}]",
+          "gen_ai.output.messages": "[{\"role\":\"assistant\",\"parts\":[{\"type\":\"text\",\"content\":\"I can help\"}]}]"
+        }
+      },
+      "expect": {
+        "type": "llm_call",
+        "framework": "Microsoft Agent Framework",
+        "input_contains": ["[REDACTED:EMAIL]"],
+        "output_contains": ["I can help"],
+        "attributes_absent": ["gen_ai.input.messages", "gen_ai.output.messages"]
+      }
+    }
+  ]
+}
