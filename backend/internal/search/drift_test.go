@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/bindle-ai/bindle/backend/internal/model"
+	"github.com/bindle-ai/bindle/backend/internal/passport"
 	"github.com/bindle-ai/bindle/backend/internal/query"
 )
 
@@ -62,5 +63,46 @@ func TestToolCallsRequest(t *testing.T) {
 	}
 	if body := string(f.all()[1].Body); !strings.Contains(body, `"wildcard":{"tool_name":{"value":"crm_\\?*"}}`) {
 		t.Fatalf("wildcard request = %s", body)
+	}
+}
+
+func TestPassportPreflightAggregatesObservedDriftAndUnknowns(t *testing.T) {
+	f, c := newFake(t)
+	f.answers["/_search"] = `{"hits":{"hits":[
+		{"_source":{"trace_id":"tr1","step_id":"s1","name":"refund_payment","type":"tool_call","tool_name":"refund_payment","data_classes":[],"start_ns":1794840000000000000}},
+		{"_source":{"trace_id":"tr1","step_id":"s2","name":"charge_card","type":"tool_call","tool_name":"charge_card","data_classes":["CARD"],"start_ns":1794840000000000001}},
+		{"_source":{"trace_id":"tr2","step_id":"s3","name":"refund_payment","type":"tool_call","tool_name":"refund_payment","data_classes":[],"start_ns":1794840000000000002}}
+	]}}`
+	p := &passport.Passport{
+		Agent:       "refunds",
+		Limits:      []passport.Limit{{Tool: "refund_payment", Max: 3, Window: "5m"}},
+		Budget:      &passport.Budget{PerRunUSD: 1},
+		DataClasses: &passport.DataClasses{EgressBlock: []string{"CARD"}},
+		Tools:       &passport.Tools{Allow: []string{"refund_payment"}},
+	}
+	s := &Store{Client: c}
+	got, err := s.PassportPreflight(context.Background(), "tenant-1", p, t0, t0.Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Agent != "refunds" || got.Steps != 3 || got.Runs != 2 || got.Truncated {
+		t.Fatalf("preflight summary = %+v", got)
+	}
+	if len(got.Violations) != 1 || got.Violations[0].Kind != "tool_not_allowed" || got.Violations[0].Detail != "charge_card" ||
+		got.Violations[0].Steps != 1 || got.Violations[0].Runs != 1 {
+		t.Fatalf("violations = %+v", got.Violations)
+	}
+	if len(got.Violations[0].Examples) != 1 || got.Violations[0].Examples[0].TraceID != "tr1" {
+		t.Fatalf("examples = %+v", got.Violations[0].Examples)
+	}
+	if strings.Join(got.Unknown, ",") != "budget,egress_blocked,rate_over_limit" {
+		t.Fatalf("unknown = %v", got.Unknown)
+	}
+	body := string(f.all()[0].Body)
+	for _, want := range []string{`"term":{"agent_name":"refunds"}`, `"term":{"tenant_id":"tenant-1"}`, `"size":5000`,
+		`"trace_id"`, `"data_classes"`} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("request lacks %s: %s", want, body)
+		}
 	}
 }

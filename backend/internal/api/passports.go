@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -35,6 +36,10 @@ type DriftStore interface {
 	PassportDrift(ctx context.Context, tenant string, from, to time.Time) ([]query.DriftSignal, error)
 }
 
+type PreflightStore interface {
+	PassportPreflight(ctx context.Context, tenant string, p *passport.Passport, from, to time.Time) (query.PassportPreflight, error)
+}
+
 var mgmtKeyIDRe = regexp.MustCompile(`^mkey_[0-9a-f]{20}$`)
 
 func (s *Server) passportRoutes(api *http.ServeMux) {
@@ -43,6 +48,7 @@ func (s *Server) passportRoutes(api *http.ServeMux) {
 	api.HandleFunc("POST /api/mgmt-keys/{id}/revoke", s.revokeMgmtKey)
 	api.HandleFunc("GET /api/passports", s.listPassports)
 	api.HandleFunc("POST /api/passports/validate", s.validatePassport)
+	api.HandleFunc("POST /api/agents/passport/preflight", s.preflightPassport)
 	api.HandleFunc("GET /api/agents/passport", s.agentPassport)
 	api.HandleFunc("GET /api/passport-drift", s.passportDrift)
 }
@@ -196,6 +202,70 @@ func (s *Server) validatePassport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "passport": p})
+}
+
+// POST /api/agents/passport/preflight: evaluate a proposed passport against
+// bounded, redacted historical step evidence. Nothing is stored.
+func (s *Server) preflightPassport(w http.ResponseWriter, r *http.Request) {
+	if !s.passportsOn(w, r) {
+		return
+	}
+	if !principalFrom(r.Context()).CanManageKeys() {
+		writeError(w, http.StatusForbidden, "forbidden", "only owners and admins can run passport preflight")
+		return
+	}
+	ds, ok := s.Store.(PreflightStore)
+	if !ok {
+		writeError(w, http.StatusServiceUnavailable, "unavailable", "passport preflight is not available")
+		return
+	}
+	var body struct {
+		Window   string          `json:"window"`
+		Passport json.RawMessage `json:"passport"`
+	}
+	if !decodeBodyLimit(w, r, &body, passport.MaxBytes+4096) {
+		return
+	}
+	if len(body.Passport) == 0 {
+		badRequest(w, "passport is required")
+		return
+	}
+	known := map[string]bool{}
+	for _, l := range redact.Labels {
+		known[l] = true
+	}
+	if s.Config != nil {
+		c, err := s.Config.GetSDKConfig(r.Context(), tenantFrom(r.Context()))
+		if err != nil {
+			s.storeError(w, r, err)
+			return
+		}
+		for _, p := range c.RedactPatterns {
+			known[p.Name] = true
+		}
+	}
+	proposed, err := passport.Parse(body.Passport, known)
+	if err != nil {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	name := body.Window
+	if name == "" {
+		name = "7d"
+	}
+	win, exists := overviewWindows[name]
+	if !exists {
+		badRequest(w, "window must be 24h, 7d or 30d")
+		return
+	}
+	now := s.now()
+	result, err := ds.PassportPreflight(r.Context(), tenantFrom(r.Context()), proposed, now.Add(-win.window), now)
+	if err != nil {
+		s.storeError(w, r, err)
+		return
+	}
+	result.Window = name
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "preflight": result})
 }
 
 // GET /api/passport-drift?window=: per-step drift (tools, data classes,

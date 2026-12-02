@@ -10,7 +10,7 @@
 import { sessionToken } from './auth';
 import type { ChannelTest } from './alerting';
 import type { SecurityResponse } from './security';
-import type { AgentPassportResponse, DriftResponse, MgmtKey, PassportVersion } from './passports';
+import type { AgentPassportResponse, DriftResponse, MgmtKey, PassportPreflight, PassportVersion } from './passports';
 import type { TopicsResponse } from './topics';
 import type { GradingResponse, OutcomeEndpoint, OutcomeEvent, OutcomeEventStatus, OutcomeSettings } from './grading';
 import type { AgentLimit, LimitsResponse } from './limits';
@@ -203,6 +203,8 @@ export const api = {
   passports: () => get<{ passports: PassportVersion[] }>('/api/passports'),
   agentPassport: (agent: string) => get<AgentPassportResponse>('/api/agents/passport', { agent }),
   passportDrift: (window: string) => get<DriftResponse>('/api/passport-drift', { window }),
+  passportPreflight: (window: string, passport: object) =>
+    post<{ ok: true; preflight: PassportPreflight } | { ok: false; error: string }>('/api/agents/passport/preflight', { window, passport }),
   ledger: (agent: string, days: number, beforeSeq?: number, limit = 25) =>
     get<{ agent: string; from: string; to: string; entries: LedgerEntry[]; next_before_seq?: number }>('/api/agents/ledger', {
       agent,

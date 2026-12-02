@@ -2363,6 +2363,12 @@ tr.cmp-changed td { background: var(--warning-bg); }
   border-radius: calc(var(--radius) * 1.5);
   box-shadow: var(--shadow);
 }
+.bindle-filter-bar,
+.agent-scope,
+.agent-view-nav {
+  width: min(100%, calc(var(--spacing) * 440));
+  margin-inline: auto;
+}
 .runs-filter-card {
   gap: 0;
   margin-bottom: calc(var(--spacing) * 3);
@@ -2402,6 +2408,77 @@ tr.cmp-changed td { background: var(--warning-bg); }
   color: var(--accent);
   font-size: 13px;
   font-weight: 650;
+}
+.passport-preflight-card {
+  margin: calc(var(--spacing) * 4.5) calc(var(--spacing) * 5) calc(var(--spacing) * 5);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--field-radius);
+  background: var(--surface);
+}
+.passport-preflight-card > .section-title {
+  margin: 0;
+  padding: calc(var(--spacing) * 3.5) calc(var(--spacing) * 4);
+  border-bottom: 1px solid var(--border);
+}
+.passport-preflight-form {
+  display: grid;
+  gap: calc(var(--spacing) * 3);
+  padding: calc(var(--spacing) * 4);
+}
+.passport-preflight-form label {
+  display: grid;
+  gap: calc(var(--spacing) * 1.5);
+}
+.passport-preflight-form textarea,
+.passport-preflight-form select {
+  width: 100%;
+  border: 1px solid var(--control-border);
+  border-radius: var(--field-radius);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+.passport-preflight-form textarea {
+  min-height: 220px;
+  padding: calc(var(--spacing) * 2.5);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.45;
+  resize: vertical;
+}
+.passport-preflight-form select {
+  max-width: 240px;
+  min-height: calc(var(--spacing) * 9);
+  padding: 0 calc(var(--spacing) * 2.5);
+}
+.passport-preflight-result {
+  display: grid;
+  gap: calc(var(--spacing) * 2);
+  padding-top: calc(var(--spacing) * 2);
+}
+.passport-preflight-summary {
+  display: flex;
+  align-items: baseline;
+  gap: calc(var(--spacing) * 2);
+}
+.passport-preflight-summary span,
+.passport-preflight-row span {
+  color: var(--text-2);
+}
+.passport-preflight-list {
+  display: grid;
+  gap: calc(var(--spacing) * 1);
+}
+.passport-preflight-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: calc(var(--spacing) * 3);
+  padding: calc(var(--spacing) * 2.5) calc(var(--spacing) * 3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
 }
 .contract-center-grid {
   display: grid;
