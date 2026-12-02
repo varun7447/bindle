@@ -93,7 +93,14 @@ export function ChecksWorkspace({ scorers, agents, canEdit }: { scorers: Scorer[
         header: 'Actions',
         accessor: () => '',
         width: 'minmax(150px, .7fr)',
-        cell: (scorer: Scorer) => <CheckButtons id={scorer.id} enabled={scorer.enabled} canEdit={canEdit} />,
+        cell: (scorer: Scorer) => (
+          <CheckButtons
+            id={scorer.id}
+            enabled={scorer.enabled}
+            canEdit={canEdit}
+            onEdit={() => setSelectedId(scorer.id)}
+          />
+        ),
       },
     ],
     [canEdit],

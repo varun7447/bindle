@@ -202,12 +202,27 @@ export function EditCheckForm({ scorer, agents }: { scorer: import('@/lib/evals'
   );
 }
 
-export function CheckButtons({ id, enabled, canEdit }: { id: string; enabled: boolean; canEdit: boolean }) {
+export function CheckButtons({
+  id,
+  enabled,
+  canEdit,
+  onEdit,
+}: {
+  id: string;
+  enabled: boolean;
+  canEdit: boolean;
+  onEdit?: () => void;
+}) {
   const [state, action, pending] = useActionState(scorerAction, idle);
   if (!canEdit) return null;
   return (
     <form action={action} style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
       <input type="hidden" name="id" value={id} />
+      {onEdit ? (
+        <Button type="button" variant="secondary" size="sm" onPress={onEdit}>
+          Edit
+        </Button>
+      ) : null}
       <Button type="submit" name="op" value="toggle" variant="secondary" size="sm" isDisabled={pending}>
         {enabled ? 'Disable' : 'Enable'}
       </Button>
