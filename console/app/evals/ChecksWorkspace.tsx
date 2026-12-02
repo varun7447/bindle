@@ -2,10 +2,10 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { Button, Input } from '@heroui/react';
-import { buttonVariants } from '@heroui/styles';
 import type { Scorer } from '@/lib/evals';
 import { describeScorer } from '@/lib/evals';
 import { TanStackDataTable } from '@/components/TanStackDataTable';
+import { RouteButton } from '@/components/RouteButton';
 import { CheckButtons, EditCheckDialog, NewCheckDialog } from './Forms';
 
 export function ChecksWorkspace({ scorers, agents, canEdit }: { scorers: Scorer[]; agents: string[]; canEdit: boolean }) {
@@ -91,17 +91,13 @@ export function ChecksWorkspace({ scorers, agents, canEdit }: { scorers: Scorer[
     <div className="checks-workspace checks-workspace-list">
       <section className="checks-list-pane" aria-labelledby="checks-table-title">
         <div className="checks-list-head">
-          <div>
-            <strong id="checks-table-title">Checks</strong>
-            <span className="sub">{scorers.length} configured</span>
-          </div>
+          <span id="checks-table-title" className="sub checks-list-count">
+            {scorers.length} configured
+          </span>
           <div className="checks-list-head-actions">
-            <a
-              href="/console-api/scorers/export"
-              className={`${buttonVariants({ variant: 'outline', size: 'sm' })} quality-action-button`}
-            >
+            <RouteButton href="/console-api/scorers/export" variant="secondary" size="sm" className="quality-action-button">
               Export
-            </a>
+            </RouteButton>
             {canEdit ? (
               <Button
                 size="sm"
@@ -112,7 +108,7 @@ export function ChecksWorkspace({ scorers, agents, canEdit }: { scorers: Scorer[
                   setSelectedId('');
                 }}
               >
-                New check
+                Create check
               </Button>
             ) : null}
           </div>
