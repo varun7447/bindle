@@ -202,6 +202,8 @@ export function DatasetItemsDataTable({
           accessor: (item) => item.trace_id,
           align: 'right',
           width: 'minmax(90px, auto)',
+          kind: 'actions',
+          sortable: false,
           cell: (item) => <RemoveItemButton datasetId={datasetId} traceId={item.trace_id} />,
         },
       ]}

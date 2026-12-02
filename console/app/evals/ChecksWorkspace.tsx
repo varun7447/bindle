@@ -144,6 +144,8 @@ export function ChecksWorkspace({ scorers, agents, canEdit }: { scorers: Scorer[
         header: 'Actions',
         accessor: () => '',
         width: 'minmax(280px, 1fr)',
+        kind: 'actions' as const,
+        sortable: false,
         cell: (scorer: Scorer) => (
           <CheckButtons
             id={scorer.id}

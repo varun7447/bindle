@@ -142,6 +142,8 @@ export function ReviewWorkspace({ cases, datasets }: { cases: ReviewQueueItem[];
             accessor: () => '',
             align: 'right',
             width: 'minmax(120px, auto)',
+            kind: 'actions',
+            sortable: false,
             cell: (item) => (
               <Button
                 type="button"

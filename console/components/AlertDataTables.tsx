@@ -38,6 +38,8 @@ export function AlertChannelsDataTable({ channels, canEdit }: { channels: AlertC
               id: 'actions',
               header: 'Actions',
               accessor: () => '',
+              kind: 'actions' as const,
+              sortable: false,
               cell: (channel: AlertChannel) => <ChannelActions id={channel.id} name={channel.name} enabled={channel.enabled} />,
             }]
           : []),
@@ -97,6 +99,8 @@ export function AlertEventsDataTable({ events, now }: { events: AlertEvent[]; no
           id: 'review',
           header: 'Review',
           accessor: (event) => event.incident_id ?? '',
+          kind: 'actions',
+          sortable: false,
           cell: (event) => event.incident_id ? <IncidentActions id={event.incident_id} status={event.incident_status ?? 'open'} /> : <span className="sub">Unavailable</span>,
         },
       ]}

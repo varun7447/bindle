@@ -25,6 +25,8 @@ export type TanStackDataTableColumn<T> = {
   cell?: (row: T) => ReactNode;
   align?: 'left' | 'right';
   width?: string;
+  kind?: 'data' | 'actions';
+  sortable?: boolean;
 };
 
 export function TanStackDataTable<T extends RowData>({
@@ -117,24 +119,30 @@ export function TanStackDataTable<T extends RowData>({
             {table.getHeaderGroups()[0]!.headers.map((header) => {
               const sorted = header.column.getIsSorted();
               const align = header.column.columnDef.meta?.align;
+              const definition = columnById.get(header.column.id);
+              const sortable = definition?.sortable !== false && definition?.kind !== 'actions';
               return (
                 <div
                   key={header.id}
                   role="columnheader"
                   aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : 'none'}
-                  className={align === 'right' ? 'data-grid-cell num' : 'data-grid-cell'}
+                  className={`${align === 'right' ? 'data-grid-cell num' : 'data-grid-cell'} ${definition?.kind === 'actions' ? 'data-grid-cell-actions' : ''}`.trim()}
                 >
-                  <button
-                    type="button"
-                    className="data-grid-sort"
-                    onClick={header.column.getToggleSortingHandler()}
-                    aria-label={`Sort by ${String(header.column.columnDef.header)}`}
-                  >
-                    {flexRender(header.column.columnDef.header, header.getContext())}
-                    <span className={`data-grid-sort-icon ${sorted ? 'is-sorted' : ''}`} aria-hidden="true">
-                      {sorted === 'asc' ? '↑' : sorted === 'desc' ? '↓' : '↕'}
-                    </span>
-                  </button>
+                  {sortable ? (
+                    <button
+                      type="button"
+                      className="data-grid-sort"
+                      onClick={header.column.getToggleSortingHandler()}
+                      aria-label={`Sort by ${String(header.column.columnDef.header)}`}
+                    >
+                      {flexRender(header.column.columnDef.header, header.getContext())}
+                      <span className={`data-grid-sort-icon ${sorted ? 'is-sorted' : ''}`} aria-hidden="true">
+                        {sorted === 'asc' ? '↑' : sorted === 'desc' ? '↓' : '↕'}
+                      </span>
+                    </button>
+                  ) : (
+                    flexRender(header.column.columnDef.header, header.getContext())
+                  )}
                 </div>
               );
             })}
@@ -148,7 +156,7 @@ export function TanStackDataTable<T extends RowData>({
                     <div
                       key={cell.id}
                       role="cell"
-                      className={`${align === 'right' ? 'data-grid-cell num' : 'data-grid-cell'} data-grid-cell-${cell.column.id}`}
+                      className={`${align === 'right' ? 'data-grid-cell num' : 'data-grid-cell'} data-grid-cell-${cell.column.id} ${columnById.get(cell.column.id)?.kind === 'actions' ? 'data-grid-cell-actions' : ''}`.trim()}
                     >
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </div>

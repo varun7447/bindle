@@ -1421,7 +1421,16 @@ button:disabled { opacity: 0.65; cursor: default; }
 }
 .data-grid-cell-actions {
   overflow: visible;
-  min-width: 280px;
+  min-width: max-content;
+  white-space: nowrap;
+}
+.data-grid-header .data-grid-cell-actions {
+  display: flex;
+  align-items: center;
+}
+.data-grid-cell-actions > form,
+.data-grid-cell-actions > div {
+  min-width: max-content;
 }
 .check-status-pill {
   display: inline-flex; align-items: center; justify-content: center; min-width: 44px; padding: 3px 9px;
