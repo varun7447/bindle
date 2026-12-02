@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"net/http"
 	"strings"
@@ -184,12 +185,18 @@ func (s *Server) replayMatrix(w http.ResponseWriter, r *http.Request) {
 		OutputChanged *bool          `json:"output_changed,omitempty"`
 	}
 	out := make([]matrixResult, 0, len(results))
+	outputs := make(map[[32]byte]struct{}, len(results))
+	changedVariants := 0
 	for i, item := range results {
 		row := matrixResult{ID: item.ID, Label: item.Label, Result: item.Result, Error: item.Error}
 		if item.Result != nil {
 			row.CostUSD, row.CostKnown = s.replayCost(r, variants[i].Provider, *item.Result)
 			changed := item.Result.Output != orig.Output
 			row.OutputChanged = &changed
+			if changed {
+				changedVariants++
+			}
+			outputs[sha256.Sum256([]byte(item.Result.Output))] = struct{}{}
 		}
 		out = append(out, row)
 	}
@@ -198,6 +205,10 @@ func (s *Server) replayMatrix(w http.ResponseWriter, r *http.Request) {
 		"original": map[string]any{
 			"model": orig.Model, "output": orig.Output, "cost_usd": orig.CostUSD,
 			"cost_known": orig.CostKnown, "duration_ms": orig.DurationMs,
+		},
+		"behavioral_summary": map[string]any{
+			"changed_variants": changedVariants,
+			"distinct_outputs": len(outputs),
 		},
 		"policy_impact": "unknown",
 	})

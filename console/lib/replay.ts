@@ -41,6 +41,10 @@ export interface ReplayMatrixResponse {
     cost_known: boolean;
     duration_ms: number;
   };
+  behavioral_summary: {
+    changed_variants: number;
+    distinct_outputs: number;
+  };
   policy_impact: 'unknown';
 }
 

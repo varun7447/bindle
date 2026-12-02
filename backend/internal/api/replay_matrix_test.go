@@ -56,6 +56,10 @@ func TestReplayMatrixIsBoundedAndDoesNotPersistKeys(t *testing.T) {
 	if out["policy_impact"] != "unknown" {
 		t.Fatalf("policy impact = %#v", out["policy_impact"])
 	}
+	summary := out["behavioral_summary"].(map[string]any)
+	if summary["changed_variants"] != float64(2) || summary["distinct_outputs"] != float64(2) {
+		t.Fatalf("behavioral summary = %#v", summary)
+	}
 
 	w, _ = send(t, srv.Handler(), http.MethodPost, "/api/traces/"+traceID+"/steps/"+stepID+"/replay-matrix", "tok-a", `{"variants":[{"id":"one","provider":"openai","model":"gpt-one","api_key":"secret-one-123","messages":[{"role":"user","content":"hello"}]}]}`)
 	if w.Code != http.StatusBadRequest {

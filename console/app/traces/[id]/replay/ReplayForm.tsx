@@ -222,7 +222,9 @@ function MatrixComparison({ res }: { res: ReplayMatrixResponse }) {
     <div className="stack" aria-live="polite">
       <div className="replay-matrix-result-summary">
         <strong>{res.results.filter((item) => item.result).length} variants completed</strong>
-        <span className="sub">Policy impact: unknown — no policy override was supplied.</span>
+        <span className="sub">
+          {res.behavioral_summary.distinct_outputs} distinct outputs · {res.behavioral_summary.changed_variants} changed from the original · policy impact unknown
+        </span>
       </div>
       <div className="replay-matrix-results">
         {res.results.map((item) => (
