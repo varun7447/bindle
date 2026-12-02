@@ -6,23 +6,30 @@ import type { Scorer } from '@/lib/evals';
 import { describeScorer } from '@/lib/evals';
 import { TanStackDataTable } from '@/components/TanStackDataTable';
 import { RouteButton } from '@/components/RouteButton';
-import { CheckCircleIcon } from '@/components/Icons';
 import { CheckButtons, EditCheckDialog, NewCheckDialog } from './Forms';
 
-function ChecksHelp() {
+export function ChecksHeaderActions({ agents, canEdit }: { agents: string[]; canEdit: boolean }) {
+  const [creating, setCreating] = useState(false);
+
   return (
-    <span className="help" tabIndex={0} role="note" aria-label="Definition">
-      ?
-      <span className="help-text">
-        Deterministic checks grade preserved runs without calling a model. Use them to define the pass/fail contract for a release.
-      </span>
-    </span>
+    <>
+      <div className="checks-list-head-actions">
+        <RouteButton href="/console-api/scorers/export" variant="secondary" size="sm" className="quality-action-button">
+          Export
+        </RouteButton>
+        {canEdit ? (
+          <Button size="sm" variant="primary" className="quality-action-button" onPress={() => setCreating(true)}>
+            Create check
+          </Button>
+        ) : null}
+      </div>
+      {creating ? <NewCheckDialog agents={agents} onClose={() => setCreating(false)} /> : null}
+    </>
   );
 }
 
 export function ChecksWorkspace({ scorers, agents, canEdit }: { scorers: Scorer[]; agents: string[]; canEdit: boolean }) {
   const [selectedId, setSelectedId] = useState('');
-  const [creating, setCreating] = useState(false);
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState<'all' | 'on' | 'off'>('all');
   const visibleScorers = useMemo(() => {
@@ -46,7 +53,6 @@ export function ChecksWorkspace({ scorers, agents, canEdit }: { scorers: Scorer[
             type="button"
             className="check-table-name"
             onClick={() => {
-              setCreating(false);
               setSelectedId(scorer.id);
             }}
             aria-haspopup="dialog"
@@ -94,41 +100,13 @@ export function ChecksWorkspace({ scorers, agents, canEdit }: { scorers: Scorer[
   );
 
   useEffect(() => {
-    if (!creating && selectedId && !visibleScorers.some((scorer) => scorer.id === selectedId)) {
+    if (selectedId && !visibleScorers.some((scorer) => scorer.id === selectedId)) {
       setSelectedId(visibleScorers[0]?.id ?? '');
     }
-  }, [creating, selectedId, visibleScorers]);
+  }, [selectedId, visibleScorers]);
 
   return (
     <div className="checks-workspace checks-workspace-list">
-      <div className="section-title section-title-rich">
-        <div className="section-title-copy">
-          <h2 id="checks-h" className="h-icon">
-            <CheckCircleIcon />
-            Checks
-            <ChecksHelp />
-          </h2>
-          <span className="sub">{scorers.length} configured</span>
-        </div>
-        <div className="checks-list-head-actions">
-          <RouteButton href="/console-api/scorers/export" variant="secondary" size="sm" className="quality-action-button">
-            Export
-          </RouteButton>
-          {canEdit ? (
-            <Button
-              size="sm"
-              variant="primary"
-              className="quality-action-button"
-              onPress={() => {
-                setCreating(true);
-                setSelectedId('');
-              }}
-            >
-              Create check
-            </Button>
-          ) : null}
-        </div>
-      </div>
       <section className="checks-list-pane" aria-labelledby="checks-table-title">
         <div className="checks-list-tools">
           <Input
@@ -159,8 +137,7 @@ export function ChecksWorkspace({ scorers, agents, canEdit }: { scorers: Scorer[
         )}
       </section>
 
-      {creating ? <NewCheckDialog agents={agents} onClose={() => setCreating(false)} /> : null}
-      {!creating && selected && canEdit ? <EditCheckDialog scorer={selected} agents={agents} onClose={() => setSelectedId('')} /> : null}
+      {selected && canEdit ? <EditCheckDialog scorer={selected} agents={agents} onClose={() => setSelectedId('')} /> : null}
     </div>
   );
 }

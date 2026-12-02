@@ -10,7 +10,7 @@ import { formatCount, formatPercent, formatRelative } from '@/lib/format';
 import { NewDatasetForm } from './Forms';
 import { PageHeader } from '@/components/PageHeader';
 import { EvalsNav } from '@/components/EvalsNav';
-import { ChecksWorkspace } from './ChecksWorkspace';
+import { ChecksHeaderActions, ChecksWorkspace } from './ChecksWorkspace';
 
 export const dynamic = 'force-dynamic';
 
@@ -47,19 +47,23 @@ export default async function EvalsPage() {
 
         <Card className="quality-section-card" variant="default">
           <section aria-labelledby="checks-h">
+            <div className="section-title section-title-rich">
+              <div className="section-title-copy">
+                <h2 id="checks-h" className="h-icon">
+                  <CheckCircleIcon />
+                  Checks
+                  <Help>Deterministic checks grade preserved runs without calling a model. Use them to define the pass/fail contract for a release.</Help>
+                </h2>
+                <span className="sub">
+                  {scorers.ok ? `${scorers.data.scorers.length} configured` : 'Configuration unavailable'}
+                </span>
+              </div>
+              <ChecksHeaderActions agents={agents} canEdit={canEdit} />
+            </div>
             {!scorers.ok ? (
-              <>
-                <div className="section-title">
-                  <h2 id="checks-h" className="h-icon">
-                    <CheckCircleIcon />
-                    Checks
-                    <Help>Deterministic checks grade preserved runs without calling a model. Use them to define the pass/fail contract for a release.</Help>
-                  </h2>
-                </div>
-                <div style={{ padding: 18 }}>
-                  <ApiErrorPanel error={scorers.error} />
-                </div>
-              </>
+              <div style={{ padding: 18 }}>
+                <ApiErrorPanel error={scorers.error} />
+              </div>
             ) : scorers.data.scorers.length === 0 ? (
               <ChecksWorkspace scorers={[]} agents={agents} canEdit={canEdit} />
             ) : (
