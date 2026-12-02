@@ -139,7 +139,6 @@ export function ChecksWorkspace({ scorers, agents, canEdit }: { scorers: Scorer[
             columns={columns}
             rowKey={(scorer) => scorer.id}
             ariaLabel="Configured checks"
-            toolbarHint="Sort columns"
           />
         )}
       </section>

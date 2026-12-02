@@ -90,7 +90,6 @@ export function ReviewWorkspace({ cases, datasets }: { cases: ReviewQueueItem[];
         data={cases}
         rowKey={(item) => item.case.id}
         ariaLabel="Review cases"
-        toolbarHint="Sort columns"
         columns={[
           {
             id: 'case',

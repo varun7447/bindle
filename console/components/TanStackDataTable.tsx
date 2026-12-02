@@ -33,14 +33,12 @@ export function TanStackDataTable<T extends RowData>({
   rowKey,
   ariaLabel,
   empty = 'No records.',
-  toolbarHint = 'Select a column heading to sort',
 }: {
   data: T[];
   columns: TanStackDataTableColumn<T>[];
   rowKey: (row: T) => string;
   ariaLabel: string;
   empty?: ReactNode;
-  toolbarHint?: ReactNode;
 }) {
   const [sorting, setSorting] = useState<SortingState>([]);
   const [page, setPage] = useState(1);
@@ -90,7 +88,6 @@ export function TanStackDataTable<T extends RowData>({
       <div className="data-grid-toolbar">
         <div className="data-grid-toolbar-summary">
           <strong>{allRows.length} {allRows.length === 1 ? 'record' : 'records'}</strong>
-          {toolbarHint ? <span className="sub">{toolbarHint}</span> : null}
         </div>
         <label className="data-grid-page-size">
           <span className="sub">Rows</span>
