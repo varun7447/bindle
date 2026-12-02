@@ -145,7 +145,11 @@ export function TanStackDataTable<T extends RowData>({
                 {row.getAllCells().map((cell) => {
                   const align = cell.column.columnDef.meta?.align;
                   return (
-                    <div key={cell.id} role="cell" className={align === 'right' ? 'data-grid-cell num' : 'data-grid-cell'}>
+                    <div
+                      key={cell.id}
+                      role="cell"
+                      className={`${align === 'right' ? 'data-grid-cell num' : 'data-grid-cell'} data-grid-cell-${cell.column.id}`}
+                    >
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </div>
                   );

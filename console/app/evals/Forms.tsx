@@ -216,7 +216,7 @@ export function CheckButtons({
   const [state, action, pending] = useActionState(scorerAction, idle);
   if (!canEdit) return null;
   return (
-    <form action={action} style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+    <form action={action} className="check-row-actions">
       <input type="hidden" name="id" value={id} />
       {onEdit ? (
         <Button type="button" variant="secondary" size="sm" onPress={onEdit}>
