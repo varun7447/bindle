@@ -1,10 +1,14 @@
 import Link from 'next/link';
+import { Card } from '@heroui/react';
+import { buttonVariants } from '@heroui/styles';
 import { RunsTabs } from '@/components/RunsTabs';
 import { CheckCircleIcon, LayersIcon, RunsIcon, XCircleIcon } from '@/components/Icons';
 import { ApiErrorPanel, RunsTable, settle } from '@/components/ui';
 import { api } from '@/lib/api';
 import { WINDOWS, WINDOW_MS, asWindow, one } from '@/lib/ids';
 import { requireSession } from '@/lib/auth';
+import { PageHeader } from '@/components/PageHeader';
+import { FilterBar } from '@/components/DesignSystem';
 
 type SP = Record<string, string | string[] | undefined>;
 
@@ -13,13 +17,6 @@ const STATUSES = [
   { value: 'failed', label: 'Failed', icon: XCircleIcon },
   { value: 'ok', label: 'OK', icon: CheckCircleIcon },
 ];
-
-function describeFilters(f: { range: string; status?: string; agent?: string; environment?: string }): string {
-  const parts = [`${f.status === 'failed' ? 'Failed runs' : f.status === 'ok' ? 'Successful runs' : 'All runs'} in the last ${f.range}`];
-  if (f.agent) parts.push(`agent “${f.agent}”`);
-  if (f.environment) parts.push(`environment “${f.environment}”`);
-  return `${parts.join(' · ')} · newest first · times in UTC`;
-}
 
 function hrefWith(base: Record<string, string | undefined>, extra: Record<string, string | undefined>): string {
   const p = new URLSearchParams();
@@ -48,17 +45,23 @@ export default async function RunsPage({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      <div className="page-head">
-        <div>
-          <h1 className="title"><span className="title-icon" aria-hidden="true"><RunsIcon /></span>Runs</h1>
-          <div className="sub">Every execution of your agents. Open one to see what happened, step by step.</div>
-        </div>
-        <RunsTabs current="/runs" />
-      </div>
-      <div className="filters">
-        <div className="seg" role="group" aria-label="Status">
+      <PageHeader
+        icon={<RunsIcon />}
+        eyebrow="Operations"
+        title="Runs"
+        description="Every execution of your agents. Open one to see what happened, step by step."
+        meta={<RunsTabs current="/runs" />}
+      />
+      <FilterBar className="runs-filter-card heroui-operations-card">
+      <div className="filters runs-filter-layout">
+        <div className="runs-status-tabs" role="group" aria-label="Status">
           {STATUSES.map(({ value, label, icon: Icon }) => (
-            <Link key={value} href={hrefWith(filters, { status: value || undefined })} aria-current={(status ?? '') === value ? 'true' : undefined}>
+            <Link
+              key={value}
+              href={hrefWith(filters, { status: value || undefined })}
+              className={buttonVariants({ variant: (status ?? '') === value ? 'primary' : 'secondary', size: 'sm' })}
+              aria-current={(status ?? '') === value ? 'true' : undefined}
+            >
               <Icon />
               {label}
             </Link>
@@ -75,15 +78,17 @@ export default async function RunsPage({ searchParams }: { searchParams: Promise
           </select>
           <input name="agent" placeholder="Agent" defaultValue={agent ?? ''} aria-label="Agent" maxLength={256} />
           <input name="environment" placeholder="Environment" defaultValue={environment ?? ''} aria-label="Environment" maxLength={256} />
-          <button type="submit">Apply</button>
-          {status || agent || environment || range !== '24h' ? <Link href="/runs">Clear filters</Link> : null}
+          <button type="submit" className={buttonVariants({ variant: 'primary', size: 'sm' })}>Apply</button>
+          {status || agent || environment || range !== '24h' ? (
+            <Link href="/runs" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+              Clear filters
+            </Link>
+          ) : null}
         </form>
       </div>
-      <div className="sub" style={{ margin: '-6px 0 12px' }}>
-        {describeFilters({ range, status, agent, environment })}
-      </div>
+      </FilterBar>
 
-      <section className="panel panel-flush">
+      <Card className="panel panel-flush heroui-operations-card" variant="default">
         {!res.ok ? (
           <ApiErrorPanel error={res.error} />
         ) : (
@@ -91,19 +96,19 @@ export default async function RunsPage({ searchParams }: { searchParams: Promise
             <RunsTable runs={res.data.runs} now={Date.now()} />
             <div className="filters" style={{ padding: '12px 18px', margin: 0, justifyContent: 'flex-end', borderTop: '1px solid var(--border)' }}>
               {cursor ? (
-                <Link className="btn" href={hrefWith(filters, {})}>
+                  <Link className={buttonVariants({ variant: 'secondary', size: 'sm' })} href={hrefWith(filters, {})}>
                   ← Newest
                 </Link>
               ) : null}
               {res.data.next_cursor ? (
-                <Link className="btn" href={hrefWith(filters, { cursor: res.data.next_cursor, to: to.toISOString() })}>
+                <Link className={buttonVariants({ variant: 'secondary', size: 'sm' })} href={hrefWith(filters, { cursor: res.data.next_cursor, to: to.toISOString() })}>
                   Older →
                 </Link>
               ) : null}
             </div>
           </>
         )}
-      </section>
+      </Card>
     </>
   );
 }

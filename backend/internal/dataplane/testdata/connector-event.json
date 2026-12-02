@@ -1,0 +1,22 @@
+{
+  "schema": "bindle.data.v1",
+  "tenant_id": "fixture-tenant",
+  "event_id": "evt_fixture_connector",
+  "trace_ids": ["trace-connector"],
+  "occurred_at": "2026-11-30T12:00:00Z",
+  "received_at": "2026-11-30T12:00:01Z",
+  "source": "connector",
+  "redaction": "complete",
+  "delivery": "at_least_once",
+  "idempotency_key": "fixture-idempotency-connector",
+  "steps": [
+    {
+      "TenantID": "fixture-tenant",
+      "TraceID": "trace-connector",
+      "StepID": "connector-step",
+      "Name": "cloudwatch-span",
+      "Type": "other",
+      "Status": "unset"
+    }
+  ]
+}

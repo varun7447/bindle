@@ -68,7 +68,7 @@ Deploy one stack per region that has AgentCore resources.
 
 ## Status
 
-Unit tested, and tested end to end against a local Bindle stack with sample records. It has not yet been run against real `aws/spans` data. The first deployment should confirm the record format: look for forwarded runs in the console, and for `forwarded: 0` in the function's logs while spans are arriving.
+Unit tested, with a redacted record-shape fixture covering nested and OTLP-list attributes, X-Ray IDs, numeric timestamps, policy errors and malformed records. It has also been tested end to end against a local Bindle stack with sample records. It has not yet been run against real `aws/spans` data. The first deployment should confirm the record format: look for forwarded runs in the console, and for `forwarded: 0` in the function's logs while spans are arriving.
 
 ## Tests
 

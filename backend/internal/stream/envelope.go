@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"time"
 
+	"github.com/bindle-ai/bindle/backend/internal/dataplane"
 	"github.com/bindle-ai/bindle/backend/internal/model"
 	"github.com/bindle-ai/bindle/backend/internal/payload"
 )
@@ -23,14 +24,22 @@ import (
 
 const maxInline = 900 << 10
 
-type batch struct {
+type batchV1 struct {
 	V     int          `json:"v"`
 	Steps []model.Step `json:"steps"`
 }
 
+type batchV2 struct {
+	V int `json:"v"`
+	dataplane.Event
+}
+
 type pointer struct {
-	V     int    `json:"v"`
-	Spool string `json:"spool"`
+	V              int    `json:"v"`
+	Schema         string `json:"schema,omitempty"`
+	EventID        string `json:"event_id,omitempty"`
+	IdempotencyKey string `json:"idempotency_key,omitempty"`
+	Spool          string `json:"spool"`
 }
 
 func gz(v any) ([]byte, error) {
@@ -47,7 +56,11 @@ func gz(v any) ([]byte, error) {
 
 // Encode builds a record for steps, spooling to store if needed.
 func Encode(ctx context.Context, steps []model.Step, spool payload.Store, now time.Time) ([]byte, error) {
-	data, err := gz(batch{V: 1, Steps: steps})
+	event, err := dataplane.NewEvent(steps, dataplane.SourceOTLP, now)
+	if err != nil {
+		return nil, err
+	}
+	data, err := gz(batchV2{V: 2, Event: event})
 	if err != nil {
 		return nil, err
 	}
@@ -63,7 +76,13 @@ func Encode(ctx context.Context, steps []model.Step, spool payload.Store, now ti
 	if err := spool.Put(ctx, key, data); err != nil {
 		return nil, fmt.Errorf("stream: spool: %w", err)
 	}
-	return json.Marshal(pointer{V: 1, Spool: key})
+	return json.Marshal(pointer{
+		V:              2,
+		Schema:         event.Schema,
+		EventID:        event.EventID,
+		IdempotencyKey: event.IdempotencyKey,
+		Spool:          key,
+	})
 }
 
 var spoolKeyRe = regexp.MustCompile(`^spool/\d{4}/\d{2}/\d{2}/[0-9a-f]{32}\.json\.gz$`)
@@ -76,8 +95,11 @@ func Decode(ctx context.Context, data []byte, spool payload.Store) ([]model.Step
 		return gunzip(data)
 	}
 	var p pointer
-	if err := json.Unmarshal(data, &p); err != nil || p.V != 1 {
+	if err := json.Unmarshal(data, &p); err != nil || (p.V != 1 && p.V != 2) {
 		return nil, errors.New("stream: unknown record format")
+	}
+	if p.V == 2 && (p.Schema != dataplane.SchemaV1 || p.EventID == "" || p.IdempotencyKey == "") {
+		return nil, errors.New("stream: invalid data-plane pointer")
 	}
 	if !spoolKeyRe.MatchString(p.Spool) {
 		return nil, errors.New("stream: invalid spool key")
@@ -101,12 +123,20 @@ func gunzip(data []byte) ([]model.Step, error) {
 		return nil, err
 	}
 	defer r.Close()
-	var b batch
-	if err := json.NewDecoder(io.LimitReader(r, maxBatchBytes)).Decode(&b); err != nil {
+	var raw json.RawMessage
+	if err := json.NewDecoder(io.LimitReader(r, maxBatchBytes)).Decode(&raw); err != nil {
 		return nil, err
 	}
-	if b.V != 1 {
+	var v2 batchV2
+	if err := json.Unmarshal(raw, &v2); err == nil && v2.V == 2 {
+		if err := v2.Event.Validate(); err != nil {
+			return nil, err
+		}
+		return v2.Steps, nil
+	}
+	var v1 batchV1
+	if err := json.Unmarshal(raw, &v1); err != nil || v1.V != 1 {
 		return nil, errors.New("stream: unknown batch version")
 	}
-	return b.Steps, nil
+	return v1.Steps, nil
 }

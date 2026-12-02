@@ -64,7 +64,8 @@ type Run struct {
 	DurationMs float64  `json:"duration_ms"`
 	Failed     bool     `json:"failed"`
 	// Source says where a dataset item came from ("" = added by hand).
-	Source string `json:"source,omitempty"`
+	Source           string `json:"source,omitempty"`
+	SourceIncidentID string `json:"source_incident_id,omitempty"`
 }
 
 // Result is one check on one run. Skipped means the check couldn't apply

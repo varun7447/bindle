@@ -10,7 +10,10 @@ export const HomeIcon = () => (
 );
 export const RunsIcon = () => (
   <svg {...base}>
-    <path d="M4 6h16M4 12h10M4 18h13" />
+    <path d="M6 5h14M6 12h10M6 19h12" strokeWidth="1.8" />
+    <circle cx="3.5" cy="5" r="1.5" strokeWidth="1.8" />
+    <circle cx="3.5" cy="12" r="1.5" strokeWidth="1.8" />
+    <circle cx="3.5" cy="19" r="1.5" strokeWidth="1.8" />
   </svg>
 );
 export const BellIcon = () => (
@@ -33,6 +36,13 @@ export const SearchIcon = () => (
 export const PlugIcon = () => (
   <svg {...base}>
     <path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4" />
+  </svg>
+);
+export const DataPlaneIcon = () => (
+  <svg {...base}>
+    <rect x="4" y="4" width="16" height="5" rx="1.5" />
+    <rect x="4" y="15" width="16" height="5" rx="1.5" />
+    <path d="M8 9v6M16 9v6M12 9v6" />
   </svg>
 );
 export const KeyIcon = () => (
@@ -79,6 +89,14 @@ export const CheckCircleIcon = () => (
     <path d="m8 12 3 3 5-6" />
   </svg>
 );
+/** Human adjudication: a reviewer profile with a recorded decision. */
+export const ReviewIcon = () => (
+  <svg {...base}>
+    <circle cx="9" cy="8" r="3" />
+    <path d="M3.5 19c.6-3 2.4-4.5 5.5-4.5s4.9 1.5 5.5 4.5" />
+    <path d="m15.5 16.5 2 2 4-5" />
+  </svg>
+);
 export const XCircleIcon = () => (
   <svg {...base}>
     <circle cx="12" cy="12" r="9" />
@@ -92,7 +110,8 @@ export const AlertIcon = () => (
 );
 export const ActivityIcon = () => (
   <svg {...base}>
-    <path d="M3 12h4l3-8 4 16 3-8h4" />
+    <path d="M3 12h3l2-5 3 10 2-6 2 3h6" strokeWidth="1.8" />
+    <path d="M3 20h18" strokeWidth="1.5" />
   </svg>
 );
 export const ClockIcon = () => (
@@ -128,6 +147,29 @@ export const HistoryIcon = () => (
     <path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2" />
   </svg>
 );
+export const DownloadIcon = () => (
+  <svg {...base}>
+    <path d="M12 3v12M7 10l5 5 5-5M4 21h16" />
+  </svg>
+);
+export const CopyIcon = () => (
+  <svg {...base}>
+    <rect x="8" y="8" width="11" height="11" rx="2" />
+    <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
+  </svg>
+);
+export const MoreIcon = () => (
+  <svg {...base}>
+    <circle cx="5" cy="12" r="1" />
+    <circle cx="12" cy="12" r="1" />
+    <circle cx="19" cy="12" r="1" />
+  </svg>
+);
+export const StopIcon = () => (
+  <svg {...base}>
+    <rect x="6" y="6" width="12" height="12" rx="2" />
+  </svg>
+);
 export const MailIcon = () => (
   <svg {...base}>
     <rect x="3" y="5" width="18" height="14" rx="2" />
@@ -141,11 +183,18 @@ export const LinkIcon = () => (
 );
 export const ChatIcon = () => (
   <svg {...base}>
-    <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" />
+    <path d="M4 6.5A3.5 3.5 0 0 1 7.5 3h8A3.5 3.5 0 0 1 19 6.5v4A3.5 3.5 0 0 1 15.5 14H11l-3.5 3v-3.2A3.5 3.5 0 0 1 4 10.5z" strokeWidth="1.8" />
+    <path d="M13 17h2.5a3.5 3.5 0 0 0 3.5-3.5V13M7 8h8M7 11h4" strokeWidth="1.6" />
   </svg>
 );
 export const LayersIcon = () => (
   <svg {...base}>
-    <path d="m12 3 9 5-9 5-9-5zM3 13l9 5 9-5" />
+    <path d="m12 3 9 4.5-9 4.5-9-4.5zM3 12l9 4.5 9-4.5M3 16.5l9 4.5 9-4.5" strokeWidth="1.8" />
+  </svg>
+);
+export const SparklesIcon = () => (
+  <svg {...base}>
+    <path d="m12 3 1.5 4.5L18 9l-4.5 1.5L12 15l-1.5-4.5L6 9l4.5-1.5z" strokeWidth="1.8" />
+    <path d="m19 15 .7 2.3L22 18l-2.3.7L19 21l-.7-2.3L16 18l2.3-.7zM5 14l.5 1.5L7 16l-1.5.5L5 18l-.5-1.5L3 16l1.5-.5z" strokeWidth="1.6" />
   </svg>
 );

@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "framework": "IBM Bob",
+  "release": "1.0.0",
+  "cases": [
+    {
+      "name": "success-agent-run",
+      "span": {
+        "TraceID": "abababababababababababababababab",
+        "SpanID": "abababababababab",
+        "Name": "invoke_agent",
+        "ScopeName": "ibm.bob",
+        "ScopeVersion": "1.0.0",
+        "Attributes": {
+          "gen_ai.operation.name": "invoke_agent",
+          "ibm.bob.agent.name": "code-agent"
+        }
+      },
+      "expect": {
+        "type": "agent",
+        "status": "success",
+        "framework": "IBM Bob",
+        "agent_name": "code-agent"
+      }
+    },
+    {
+      "name": "failed-model-call",
+      "span": {
+        "TraceID": "abababababababababababababababab",
+        "SpanID": "abababababababab",
+        "Name": "chat",
+        "ScopeName": "ibm.bob.telemetry",
+        "ScopeVersion": "1.0.0",
+        "StatusCode": 2,
+        "StatusMessage": "provider timeout",
+        "Attributes": {
+          "gen_ai.operation.name": "chat",
+          "gen_ai.request.model": "ibm/granite",
+          "gen_ai.provider.name": "watsonx"
+        }
+      },
+      "expect": {
+        "type": "llm_call",
+        "status": "failure",
+        "framework": "IBM Bob",
+        "provider": "watsonx",
+        "model": "ibm/granite"
+      }
+    },
+    {
+      "name": "tool-call",
+      "span": {
+        "TraceID": "abababababababababababababababab",
+        "SpanID": "abababababababab",
+        "Name": "read_repository",
+        "ScopeName": "ibm.bob",
+        "ScopeVersion": "1.0.0",
+        "Attributes": {
+          "gen_ai.operation.name": "execute_tool",
+          "gen_ai.tool.name": "read_repository",
+          "gen_ai.tool.call.arguments": "{\"path\":\"src/app.py\"}",
+          "gen_ai.tool.call.result": "{\"lines\":42}"
+        }
+      },
+      "expect": {
+        "type": "tool_call",
+        "status": "success",
+        "framework": "IBM Bob",
+        "tool_name": "read_repository",
+        "input_contains": ["src/app.py"],
+        "output_contains": ["lines"]
+      }
+    },
+    {
+      "name": "content-redaction",
+      "span": {
+        "TraceID": "abababababababababababababababab",
+        "SpanID": "abababababababab",
+        "Name": "chat",
+        "ScopeName": "ibm.bob",
+        "ScopeVersion": "1.0.0",
+        "Attributes": {
+          "gen_ai.operation.name": "chat",
+          "gen_ai.input.messages": "[{\"role\":\"user\",\"content\":\"Deploy alice@example.com’s patch\"}]",
+          "gen_ai.output.messages": "[{\"role\":\"assistant\",\"content\":\"Patch prepared\"}]"
+        }
+      },
+      "expect": {
+        "type": "llm_call",
+        "status": "success",
+        "framework": "IBM Bob",
+        "input_contains": ["[REDACTED:EMAIL]"],
+        "output_contains": ["Patch prepared"]
+      }
+    }
+  ]
+}

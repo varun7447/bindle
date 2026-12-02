@@ -2,16 +2,16 @@ import Link from 'next/link';
 import { ChatIcon } from '@/components/Icons';
 import { RunsTabs } from '@/components/RunsTabs';
 import { ApiErrorPanel, settle } from '@/components/ui';
+import { SessionsDataTable } from '@/components/DataTables';
+import { PageHeader } from '@/components/PageHeader';
+import { EmptyState } from '@/components/DesignSystem';
 import { api } from '@/lib/api';
 import { requireSession } from '@/lib/auth';
-import { formatCost, formatCount, formatDuration, formatRelative, formatTime } from '@/lib/format';
+import { formatCount } from '@/lib/format';
 import { WINDOWS, asWindow, one } from '@/lib/ids';
 import { problemHref } from '@/lib/outcomes';
-import { feedbackLabel, outcome } from '@/lib/sessions';
 
 export const dynamic = 'force-dynamic';
-
-const TONE = { ok: 'badge-ok', warn: 'badge-warn', failed: 'badge-failed' } as const;
 
 export default async function SessionsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireSession('/sessions');
@@ -23,18 +23,13 @@ export default async function SessionsPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <div className="page-head">
-        <div>
-          <h1 className="title">
-            <span className="title-icon" aria-hidden="true">
-              <ChatIcon />
-            </span>
-            Sessions
-          </h1>
-          <div className="sub">Conversations: the runs that share a session ID, with how they ended and what users said.</div>
-        </div>
-        <RunsTabs current="/sessions" />
-      </div>
+      <PageHeader
+        icon={<ChatIcon />}
+        eyebrow="Operations"
+        title="Sessions"
+        description="Conversations: the runs that share a session ID, with how they ended and what users said."
+        meta={<RunsTabs current="/sessions" />}
+      />
       <form className="filters" method="get" action="/sessions" aria-label="Filter sessions">
         <select name="range" defaultValue={window} aria-label="Time range">
           {WINDOWS.map((w) => (
@@ -51,12 +46,15 @@ export default async function SessionsPage({ searchParams }: { searchParams: Pro
       {!res.ok ? (
         <ApiErrorPanel error={res.error} />
       ) : res.data.sessions.length === 0 ? (
-        <section className="panel">
-          <div className="empty">
-            No sessions in this period. Runs join a session when the agent sets one: <code>bindle.set_session(&quot;conversation-id&quot;)</code> or the
-            framework&apos;s own session or conversation ID.
-          </div>
-        </section>
+        <EmptyState
+          icon={<ChatIcon />}
+          title="No sessions in this period"
+          description={
+            <>
+              Runs join a session when the agent sets one: <code>bindle.set_session(&quot;conversation-id&quot;)</code> or the framework&apos;s own session or conversation ID.
+            </>
+          }
+        />
       ) : (
         <section className="panel panel-flush">
           {res.data.sessions.some((s) => (s.feedback?.negative ?? 0) > 0) ? (
@@ -65,44 +63,7 @@ export default async function SessionsPage({ searchParams }: { searchParams: Pro
               <Link href={problemHref({ kind: 'negative_feedback', ...(agent ? { agent } : {}), window })}>Add the disliked runs to a dataset →</Link>
             </div>
           ) : null}
-          <table>
-            <thead>
-              <tr>
-                <th style={{ paddingLeft: 18 }}>Session</th>
-                <th>Outcome</th>
-                <th className="num">Turns</th>
-                <th className="num">Cost</th>
-                <th className="num">Agent time</th>
-                <th style={{ paddingRight: 18 }}>Last turn</th>
-              </tr>
-            </thead>
-            <tbody>
-              {res.data.sessions.map((s) => {
-                const o = outcome(s);
-                const fb = feedbackLabel(s.feedback);
-                return (
-                  <tr key={s.session_id}>
-                    <td className="truncate" style={{ paddingLeft: 18, maxWidth: 360 }}>
-                      <Link href={`/sessions/${encodeURIComponent(s.session_id)}`} className="mono">
-                        {s.session_id}
-                      </Link>
-                      <div className="sub">{s.agent || 'Unnamed agent'}</div>
-                    </td>
-                    <td>
-                      <span className={`badge ${TONE[o.tone]}`}>{o.label}</span>
-                      {fb ? <div className="sub">{fb}</div> : null}
-                    </td>
-                    <td className="num">{formatCount(s.runs)}</td>
-                    <td className="num">{formatCost(s.cost_usd, s.cost_partial)}</td>
-                    <td className="num">{formatDuration(s.duration_ms)}</td>
-                    <td style={{ paddingRight: 18 }} title={formatTime(s.last_start)}>
-                      {formatRelative(s.last_start, now)}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <SessionsDataTable sessions={res.data.sessions} now={now} />
         </section>
       )}
     </>

@@ -1,4 +1,5 @@
 import { ApiErrorPanel, settle } from '@/components/ui';
+import { SettingsSectionHeader } from '@/components/SettingsSectionHeader';
 import { api } from '@/lib/api';
 import { requireSession } from '@/lib/auth';
 import { LimitsForm } from './LimitsForm';
@@ -13,13 +14,11 @@ export default async function LimitsPage() {
   return (
     <>
       <div className="section-intro">
-        <div className="sub">
-          Pause an agent, cap each run&apos;s steps or tokens, stop a run that keeps calling the same tool with the same arguments, or set
-          a daily budget. Limits take effect where your agent calls{' '}
-          <code>bindle.check_limits()</code> (Python) or <code>checkLimits()</code> (TypeScript), which raises an error your code can
-          handle. Bindle never stops an agent anywhere else. Budgets use priced spend since 00:00 UTC; when one is exceeded, your alert
-          channels are notified once that day.
-        </div>
+        <SettingsSectionHeader
+          eyebrow="Runtime governance"
+          title="Agent limits"
+          description={<>Pause an agent, cap steps or tokens, stop repeated tool calls, or set a daily budget. Limits take effect where your agent calls <code>bindle.check_limits()</code> or <code>checkLimits()</code>.</>}
+        />
       </div>
       {!limits.ok ? (
         <ApiErrorPanel error={limits.error} />

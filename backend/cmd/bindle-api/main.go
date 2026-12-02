@@ -114,18 +114,24 @@ func run(log *slog.Logger) error {
 		Config:   configStore(store),
 		Alerting: alertingStore(store),
 		Evals:    evalStore(store),
+		Reviews:  store,
 		Stops:    stopStore(store),
 		Features: featureLister(controlDB),
 		Ledger:   ledgerReader(controlDB),
 		// Passports are pushed through ingest (management keys); the API
 		// reads them and manages the keys.
-		Passports:      passportStore(store),
-		MgmtKeys:       mgmtKeyStore(store),
-		Outcomes:       outcomeAdmin(store),
-		Learning:       learningStore(store),
-		Ship:           shipStore(store),
-		LearningLedger: ledgerWriter(controlDB),
-		Prices:         prices,
+		Passports:        passportStore(store),
+		MgmtKeys:         mgmtKeyStore(store),
+		Outcomes:         outcomeAdmin(store),
+		Proofs:           store,
+		Attestations:     attestationStore(store),
+		EvaluatorResults: evaluatorResultStore(store),
+		DataPlanes:       dataPlaneStore(store),
+		MgmtResolver:     mgmtResolver(controlDB),
+		Learning:         learningStore(store),
+		Ship:             shipStore(store),
+		LearningLedger:   ledgerWriter(controlDB),
+		Prices:           prices,
 		// Public AWS price list (no credentials), for Settings → Model prices.
 		AWSPrices: &api.AWSPriceList{},
 		// Step replay calls providers at fixed hosts with the caller's key.
@@ -200,6 +206,34 @@ func evalStore(s *control.Store) api.EvalStore {
 		return nil // a nil *control.Store must not become a non-nil interface
 	}
 	return s
+}
+
+func evaluatorResultStore(s *control.Store) api.EvaluatorResultStore {
+	if s == nil {
+		return nil
+	}
+	return s
+}
+
+func dataPlaneStore(s *control.Store) api.DataPlaneStore {
+	if s == nil {
+		return nil
+	}
+	return s
+}
+
+func attestationStore(s *control.Store) api.AttestationStore {
+	if s == nil {
+		return nil
+	}
+	return s
+}
+
+func mgmtResolver(db *sql.DB) api.ManagementKeyResolver {
+	if db == nil {
+		return nil
+	}
+	return &control.MgmtKeyResolver{DB: db}
 }
 
 func featureLister(db *sql.DB) api.FeatureLister {

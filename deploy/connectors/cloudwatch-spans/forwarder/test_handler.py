@@ -1,6 +1,7 @@
 import base64
 import gzip
 import json
+import pathlib
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -39,6 +40,16 @@ def attrs(span):
 
 
 class ConvertTest(unittest.TestCase):
+    def test_redacted_aws_fixture(self):
+        fixture = pathlib.Path(__file__).parent / "fixtures" / "aws-spans-redacted.json"
+        records = json.loads(fixture.read_text())
+        body = h.to_otlp([r for r in records if r["name"].startswith("AgentCore.")])
+        spans = [span for resource in body["resourceSpans"] for scope in resource["scopeSpans"] for span in scope["spans"]]
+        self.assertEqual(len(spans), 2)
+        self.assertEqual(spans[0]["traceId"], TRACE)
+        self.assertEqual(spans[0]["parentSpanId"], "0011223344556677")
+        self.assertEqual(spans[1]["status"], {"code": 2, "message": "redacted policy failure"})
+
     def test_gateway_span(self):
         body = h.to_otlp([gateway_span()])
         rs = body["resourceSpans"][0]

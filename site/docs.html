@@ -23,9 +23,14 @@
 <nav class="navlinks nav-links-row" aria-label="Main">
 <a class="navlink" href="index.html">Overview</a>
 <a class="navlink" href="features.html">Features</a>
-<a class="navlink" href="https://github.com/varun7447/bindle">GitHub</a>
+<a class="navlink" href="index.html#tour">Console</a>
+<a class="navlink navlink-current" href="docs.html">Docs</a>
+<a class="navlink" href="index.html#faq">FAQ</a>
 </nav>
-<a class="btn btn-primary" href="https://github.com/varun7447/bindle">Clone the repo</a>
+<div class="nav-actions">
+<a class="btn btn-ghost" href="https://github.com/varun7447/bindle">GitHub</a>
+<a class="btn btn-primary" href="docs.html">Get started</a>
+</div>
 </div>
 </header>
 
@@ -39,6 +44,7 @@
 <a href="#config">Configuration</a>
 <a href="#api">SDK API</a>
 <a href="#cli">CLI and MCP</a>
+<a href="#governance">Governance</a>
 <a href="#make">Make targets</a>
 <div class="side-group-next">Operate</div>
 <a href="#deploy">Deploy to AWS</a>
@@ -86,7 +92,7 @@ python examples/sdk/quickstart.py</pre>
 
 <section id="instrument">
 <h2>Instrument your agent</h2>
-<p>Installed frameworks — LangGraph, Strands, Google ADK, Microsoft Agent Framework, Amazon Bedrock AgentCore — are detected and instrumented automatically. For custom agent code, mark tools and steps yourself:</p>
+<p>Installed frameworks — LangGraph, Strands, Google ADK, Microsoft Agent Framework, IBM Bob-built runtimes and Amazon Bedrock AgentCore — are detected and instrumented automatically. For custom agent code, mark tools and steps yourself:</p>
 <pre class="code mono">@bindle.trace_tool
 def lookup_customer(email: str) -&gt; dict: ...
 
@@ -140,6 +146,37 @@ bindle eval      # run a dataset in CI, exit 1 on a drop</pre>
 <h3>Let a coding agent set it up</h3>
 <p><code class="i">bindle mcp</code> runs an MCP server on stdio with setup-guide, framework-detection, connection-check and test-trace tools. The key is read from the environment and never returned to the model.</p>
 <pre class="code mono">claude mcp add bindle -- bindle mcp</pre>
+</section>
+
+<section id="governance">
+<h2>Governance features</h2>
+<p>Governance features are off by default per workspace. An operator enables them with <code class="i">bindle-admin</code>; owners then use the console or a scoped management key for CI and the CLI.</p>
+<p>Run details bring this evidence together: passport coverage or drift, security and redaction signals, cost completeness and linked proof. Operators can copy a payload-free incident handoff or turn a run into a dataset without adding a model key to Bindle. The console's Evidence map then connects that preserved evidence to review, evals, version comparison and the release decision.</p>
+<p><strong>Research-derived release evidence:</strong> customer-run safety and recoverability evaluators can be required by the offline proof gate, while passport drift can be treated as an explicit release failure. Dataset pages show evaluator calibration when independent evaluators overlap on the same subjects. Experiment pages export a payload-free Episode Pack with deterministic replay divergence categories.</p>
+<pre class="code mono"># operator
+bindle-admin features enable --tenant &lt;tenant-id&gt; ledger
+bindle-admin features enable --tenant &lt;tenant-id&gt; passports
+bindle-admin features enable --tenant &lt;tenant-id&gt; outcome_grading
+bindle-admin features enable --tenant &lt;tenant-id&gt; learning_loop</pre>
+<div class="tbl-wrap mt-16">
+<table class="tbl">
+<thead><tr><th>Capability</th><th>Use it for</th><th>Developer entry point</th></tr></thead>
+<tbody>
+<tr><td>ledger</td><td>Verify an append-only record of redacted step summaries and download daily audit evidence.</td><td><code class="i">/agents/ledger</code> in the console</td></tr>
+<tr><td>passports</td><td>Declare tools, data classes, budgets, limits and release rights; review observe-only drift.</td><td><code class="i">bindle passport push passport.json</code></td></tr>
+<tr><td>outcome_grading</td><td>Match hashed business identifiers with later outcomes and reversals.</td><td><code class="i">bindle.correlate()</code> and <code class="i">bindle.outcome()</code></td></tr>
+<tr><td>learning_loop</td><td>Draft, scan, prove and ship Agent Skills with version history, rollback and kill switches.</td><td><code class="i">bindle skills prove</code> and <code class="i">bindle vault push</code></td></tr>
+</tbody>
+</table>
+</div>
+<h3>CI and agent code</h3>
+<pre class="code mono"># management key scopes are created in Settings → Keys
+bindle passport push passport.json
+bindle skills draft --lesson &lt;lesson-id&gt; --writer my_app.draft:write --out skills
+bindle skills prove skills/refund/SKILL.md --agent-name refund-agent --agent my_app.agent:answer
+bindle vault pull --agent refund-agent --dir vault/refund-agent
+bindle vault push --agent refund-agent --dir vault/refund-agent</pre>
+<div class="callout">Bindle never stores your model keys. Skill drafting and proof run in your environment; replay uses recorded tools and redacted data.</div>
 </section>
 
 <section id="make">

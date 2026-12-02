@@ -48,6 +48,30 @@ type Store interface {
 	Economics(ctx context.Context, tenant string, from, to time.Time) ([]Economics, error)
 }
 
+// TraceEvidence is an optional, exact-trace evidence view used by release
+// comparisons. It is separate from Store so query implementations can add
+// richer evidence without changing the core console read contract.
+type TraceEvidence struct {
+	Scores        []TraceScore   `json:"scores,omitempty"`
+	Outcomes      []TraceOutcome `json:"outcomes,omitempty"`
+	ContractDrift bool           `json:"contract_drift"`
+}
+
+type TraceScore struct {
+	Name    string  `json:"name"`
+	Count   uint64  `json:"count"`
+	Passed  uint64  `json:"passed"`
+	Failed  uint64  `json:"failed"`
+	Valued  uint64  `json:"valued"`
+	Average float64 `json:"average,omitempty"`
+}
+
+type TraceOutcome struct {
+	Name   string `json:"name"`
+	Passed uint64 `json:"passed"`
+	Failed uint64 `json:"failed"`
+}
+
 // ---- insights (the console's home page) ------------------------------------
 
 // Insights answers "what needs attention?" for a time range.

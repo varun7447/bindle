@@ -10,7 +10,9 @@ export type RuleKind =
   | 'new_error'
   | 'weekly_digest'
   | 'security_signal'
-  | 'passport_drift';
+  | 'passport_drift'
+  | 'proof_incomplete'
+  | 'proof_contradiction';
 
 /** Kinds whose threshold is a percentage in the form (stored as a fraction). */
 const PERCENT: RuleKind[] = ['error_rate', 'negative_feedback', 'cost_regression'];
@@ -48,6 +50,31 @@ export interface AlertEvent {
   details: Record<string, unknown>;
   delivery: Record<string, string>;
   fired_at: string;
+  first_fired_at?: string;
+  occurrences?: number;
+  incident_id?: string;
+  incident_status?: IncidentStatus;
+  assigned_to?: string;
+  incident_note?: string;
+}
+
+export type IncidentStatus = 'open' | 'acknowledged' | 'in_review' | 'fixed' | 'closed' | 'muted';
+
+export function incidentStatusLabel(status: IncidentStatus | string): string {
+  switch (status) {
+    case 'acknowledged':
+      return 'Acknowledged';
+    case 'in_review':
+      return 'In review';
+    case 'fixed':
+      return 'Fixed';
+    case 'closed':
+      return 'Closed';
+    case 'muted':
+      return 'Muted';
+    default:
+      return 'Open';
+  }
 }
 
 export const RULE_KINDS: { kind: RuleKind; label: string; unit: string; help: string }[] = [
@@ -59,6 +86,8 @@ export const RULE_KINDS: { kind: RuleKind; label: string; unit: string; help: st
   { kind: 'new_error', label: 'New error', unit: 'failures', help: "An error that didn't occur in the 7 days before appeared this many times." },
   { kind: 'security_signal', label: 'Security signal', unit: 'flagged steps', help: "An agent's steps were flagged this many times in the window for possible prompt injection, an exposed credential or possible data exfiltration." },
   { kind: 'passport_drift', label: 'Passport drift', unit: 'drifting steps', help: "An agent went outside its passport: this many steps with unlisted tools, disallowed data classes, blocked data sent out or release actions in the window. Rate limits and budgets always count. Needs the passports feature." },
+  { kind: 'proof_incomplete', label: 'Incomplete proof', unit: 'Proof Packs', help: 'This many Proof Packs were created without all required release evidence in the window.' },
+  { kind: 'proof_contradiction', label: 'Proof contradiction', unit: 'Proof Packs', help: 'This many Proof Packs were created with contradictory evaluator or business-outcome evidence in the window.' },
   { kind: 'weekly_digest', label: 'Weekly digest', unit: '', help: 'A summary every Monday at 09:00 UTC: runs, failure rate and spend against the week before, what failed most, and what users asked about more.' },
 ];
 
@@ -111,6 +140,10 @@ export function describeRule(r: Pick<AlertRule, 'kind' | 'threshold' | 'window_m
       return `An agent has ${r.threshold}+ step${r.threshold === 1 ? '' : 's'} flagged for the same security signal over ${win}`;
     case 'passport_drift':
       return `An agent has ${r.threshold}+ step${r.threshold === 1 ? '' : 's'} outside its passport over ${win}, or goes over a passport rate limit or budget`;
+    case 'proof_incomplete':
+      return `${r.threshold}+ incomplete Proof Pack${r.threshold === 1 ? '' : 's'} created over ${win}`;
+    case 'proof_contradiction':
+      return `${r.threshold}+ contradicted Proof Pack${r.threshold === 1 ? '' : 's'} created over ${win}`;
     case 'weekly_digest':
       return 'Every Monday at 09:00 UTC';
   }
@@ -149,6 +182,10 @@ export function parseRule(kind: RuleKind, threshold: unknown, window: unknown, m
       return { threshold: t, window_minutes: w, min_runs: 0 };
     case 'passport_drift':
       if (!Number.isInteger(t) || t < 1) return { error: 'Drifting steps must be a whole number, at least 1.' };
+      return { threshold: t, window_minutes: w, min_runs: 0 };
+    case 'proof_incomplete':
+    case 'proof_contradiction':
+      if (!Number.isInteger(t) || t < 1) return { error: 'Proof Packs must be a whole number, at least 1.' };
       return { threshold: t, window_minutes: w, min_runs: 0 };
     case 'weekly_digest':
       return { threshold: 1, window_minutes: 1440, min_runs: 0 };

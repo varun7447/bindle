@@ -28,7 +28,7 @@ The palette is deep navy with one indigo accent. Indigo means "Bindle" or "you c
 | Token | Hex | Role |
 |---|---|---|
 | Indigo | `#4C56D8` | Logo tile, primary buttons (white text) |
-| Indigo light | `#8E98FF` | Links, section labels, focus and current items on dark |
+| Indigo light | `#9AA3FF` | Links, section labels, focus and current items on dark |
 | Midnight | `#0A0F1E` | Darkest background; ink on light |
 
 ### Interface themes
@@ -37,13 +37,13 @@ Full values are in `tokens.css` and `tokens.json`.
 
 | Role | Dark (Midnight) | Light |
 |---|---|---|
-| Page | `#0A0F1E` | `#F7F8FB` |
-| Sidebar | `#0D1326` | `#FBFBFD` |
-| Card | `#111831` | `#FFFFFF` |
-| Text | `#E8ECF7` | `#0A0F1E` |
-| Secondary text | `#AEB6CF` | `#4A5068` |
-| Muted text | `#8A94B0` | `#636A82` |
-| Accent (links, focus) | `#8E98FF` | `#4C56D8` |
+| Page | `#090D1A` | `#FAF9F7` |
+| Sidebar | `#0E1426` | `#F6F4EF` |
+| Card | `#141C34` | `#FFFEFC` |
+| Text | `#F1F4FC` | `#0A0F1E` |
+| Secondary text | `#B8C1D9` | `#4A5068` |
+| Muted text | `#929DB8` | `#636A82` |
+| Accent (links, focus) | `#9AA3FF` | `#4C56D8` |
 | Primary button | `#4C56D8` + white | `#4C56D8` + white |
 
 The marketing site uses the dark theme only. The console offers both, following the OS by default with a manual toggle.
@@ -54,13 +54,13 @@ These colour trace waterfalls, time breakdowns and charts. They are the console'
 
 | Step | Light | Dark |
 |---|---|---|
-| LLM | `#2A78D6` | `#3987E5` |
-| Tool | `#EB6834` | `#D95926` |
-| Retrieval | `#1BAF7A` | `#199E70` |
-| Decision | `#77307C` | `#983DBC` |
-| Eval | `#EDA100` | `#C98500` |
-| Handoff | `#E87BA4` | `#D55181` |
-| Agent / other | `#898781` | `#66708F` |
+| LLM | `#286FD2` | `#5EA0F4` |
+| Tool | `#C9512B` | `#E7764D` |
+| Retrieval | `#0E8F72` | `#38C7A1` |
+| Decision | `#71307A` | `#B56BD1` |
+| Eval | `#A66900` | `#E5B949` |
+| Handoff | `#B94C79` | `#DF6A9B` |
+| Agent / other | `#6B7280` | `#8995B2` |
 
 Decision is **plum**, not violet: violet sat too close to the indigo accent (colour-blind separation of 0.6 light and 4.6 dark, where 8 is the target). Plum clears the accent (14.8 light, 17.2 dark) and every other step type (8.1 or more for colour-blind readers, 15 or more for normal vision).
 
@@ -74,13 +74,19 @@ All text pairs pass AA (4.5:1) or better:
 
 | Pair | Ratio |
 |---|---|
-| Dark: text / secondary / muted on card | 14.8 / 8.7 / 5.8 |
-| Dark: indigo-light link on card | 6.7 |
+| Dark: text / secondary / muted on card | 15.3 / 9.4 / 6.2 |
+| Dark: indigo-light link on card | 7.3 |
 | White on indigo button | 5.8 |
-| Light: text / secondary / muted on white | 19.1 / 8.0 / 5.4 |
+| Light: text / secondary / muted on white | 18.9 / 7.9 / 5.3 |
 | Light: muted on page | 5.1 |
-| Light: indigo link on white | 5.8 |
+| Light: indigo link on white | 5.7 |
 | Site: body copy / quiet text on page | 8.8 / 6.3 |
+
+### Motion
+
+Motion is restrained and functional: 120ms for small feedback, 180ms for state
+changes, and 260ms for larger transitions. Infinite animation is reserved for
+active waiting states. Console motion is reduced under `prefers-reduced-motion`.
 
 ## Typography
 

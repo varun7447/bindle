@@ -61,6 +61,68 @@ export async function scorerAction(_: EvalActionState, form: FormData): Promise<
   });
 }
 
+export async function bulkScorerAction(_: EvalActionState, form: FormData): Promise<EvalActionState> {
+  return run(['/evals'], async () => {
+    const ids = [...new Set(form.getAll('id').map(String).filter(Boolean))].slice(0, 100);
+    const op = s(form, 'op');
+    if (ids.length === 0) return { kind: 'error', message: 'Select at least one check.' };
+    if (!['enable', 'disable', 'delete'].includes(op)) return { kind: 'error', message: 'Choose a valid action.' };
+
+    const current = (await api.scorers()).scorers.filter((scorer) => ids.includes(scorer.id));
+    if (current.length !== ids.length) return { kind: 'error', message: 'One or more checks no longer exist. Reload the page.' };
+
+    if (op === 'delete') {
+      await Promise.all(current.map((scorer) => api.deleteScorer(scorer.id)));
+      return { kind: 'done', message: `Deleted ${current.length} check${current.length === 1 ? '' : 's'}.` };
+    }
+
+    const enabled = op === 'enable';
+    await Promise.all(
+      current
+        .filter((scorer) => scorer.enabled !== enabled)
+        .map((scorer) =>
+          api.updateScorer(scorer.id, {
+            name: scorer.name,
+            agent: scorer.agent,
+            value: scorer.value,
+            number: scorer.number,
+            case_sensitive: scorer.case_sensitive,
+            enabled,
+          }),
+        ),
+    );
+    return { kind: 'done', message: `${enabled ? 'Enabled' : 'Disabled'} ${current.length} check${current.length === 1 ? '' : 's'}.` };
+  });
+}
+
+export async function updateScorerAction(_: EvalActionState, form: FormData): Promise<EvalActionState> {
+  return run(['/evals', '/agents'], async () => {
+    const id = s(form, 'id');
+    if (s(form, 'op') === 'delete') {
+      await api.deleteScorer(id);
+      return { kind: 'done', message: 'Check deleted.' };
+    }
+    const p = parseScorerForm({
+      name: s(form, 'name'),
+      kind: s(form, 'kind'),
+      agent: s(form, 'agent'),
+      value: s(form, 'value'),
+      number: s(form, 'number'),
+      case_sensitive: form.get('case_sensitive') === 'on',
+    });
+    if (p.error || !p.scorer) return { kind: 'error', message: p.error ?? 'Check the form.' };
+    await api.updateScorer(id, {
+      name: p.scorer.name,
+      agent: p.scorer.agent,
+      value: p.scorer.value,
+      number: p.scorer.number,
+      case_sensitive: p.scorer.case_sensitive,
+      enabled: form.get('enabled') === 'on',
+    });
+    return { kind: 'done', message: 'Check updated.' };
+  });
+}
+
 export async function createDatasetAction(_: EvalActionState, form: FormData): Promise<EvalActionState> {
   let id = '';
   const out = await run(['/evals'], async () => {
@@ -172,9 +234,50 @@ export async function datasetAction(_: EvalActionState, form: FormData): Promise
       await api.removeDatasetItem(id, s(form, 'trace_id'));
       return { kind: 'done', message: 'Removed from the dataset.' };
     }
+    if (op === 'set_status') {
+      const status = s(form, 'status');
+      if (!['collecting', 'ready', 'baseline', 'archived'].includes(status)) {
+        return { kind: 'error', message: 'Choose a valid dataset status.' };
+      }
+      await api.setDatasetStatus(id, status as 'collecting' | 'ready' | 'baseline' | 'archived');
+      return { kind: 'done', message: 'Dataset status updated.' };
+    }
     const ev = await api.evaluateDataset(id);
     const graded = ev.tallies.reduce((n, t) => n + t.passed + t.failed, 0);
     if (ev.tallies.length === 0) return { kind: 'error', message: 'Add a check first: there is nothing to run.' };
     return { kind: 'done', message: `Ran ${ev.tallies.length} check${ev.tallies.length === 1 ? '' : 's'} on ${ev.items} run${ev.items === 1 ? '' : 's'} (${graded} results).` };
   });
+}
+
+export async function createExperimentAction(_: EvalActionState, form: FormData): Promise<EvalActionState> {
+  let id = '';
+  const datasetId = s(form, 'dataset_id');
+  const out = await run([`/evals/experiments`, `/evals/datasets/${datasetId}`], async () => {
+    const pct = (key: string, fallback: number) => {
+      const value = Number(s(form, key));
+      return Number.isFinite(value) ? value / 100 : fallback;
+    };
+    const exp = await api.createExperiment({
+      dataset_id: datasetId,
+      baseline_version: s(form, 'baseline_version'),
+      candidate_version: s(form, 'candidate_version'),
+      max_pass_rate_drop: pct('max_pass_rate_drop', 0.05),
+      max_cost_increase: pct('max_cost_increase', 0.1),
+      max_duration_increase: pct('max_duration_increase', 0.2),
+    });
+    id = exp.id;
+    return { kind: 'done', message: 'Experiment recorded.' };
+  });
+  if (id) redirect(`/evals/experiments/${id}`);
+  return out;
+}
+
+export async function approveExperimentAction(_: EvalActionState, form: FormData): Promise<EvalActionState> {
+	const id = s(form, 'experiment_id');
+	return run([`/evals/experiments/${id}`, '/evals/experiments'], async () => {
+		const decision = s(form, 'decision');
+		if (decision !== 'approved' && decision !== 'blocked') return { kind: 'error', message: 'Choose an approval decision.' };
+		await api.approveExperiment(id, decision, s(form, 'comment'));
+		return { kind: 'done', message: decision === 'approved' ? 'Release approved.' : 'Release blocked.' };
+	});
 }

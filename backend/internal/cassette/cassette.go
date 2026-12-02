@@ -6,6 +6,7 @@ package cassette
 
 import (
 	"context"
+	"fmt"
 	"sync"
 	"time"
 
@@ -128,5 +129,45 @@ func Build(ctx context.Context, rd Reader, tenant, traceID string, maxSteps int)
 	if partial {
 		c.Incomplete = append(c.Incomplete, "content_truncated")
 	}
+	return c, nil
+}
+
+// BuildBeforeStep returns the recorded cassette context that occurred before
+// beforeStepID. The returned calls remain redacted and preserve trace order.
+// It is intentionally opt-in for replay: callers must report Incomplete so a
+// partial cassette is never mistaken for a complete recording.
+func BuildBeforeStep(ctx context.Context, rd Reader, tenant, traceID, beforeStepID string, maxSteps int) (*Cassette, error) {
+	c, err := Build(ctx, rd, tenant, traceID, maxSteps)
+	if err != nil || c == nil {
+		return c, err
+	}
+	tr, err := rd.GetTrace(ctx, tenant, traceID, maxSteps)
+	if err != nil {
+		return nil, err
+	}
+	if tr == nil {
+		return nil, nil
+	}
+	target := -1
+	for i, step := range tr.Steps {
+		if step.StepID == beforeStepID {
+			target = i
+			break
+		}
+	}
+	if target < 0 {
+		return nil, fmt.Errorf("step %q not found in trace", beforeStepID)
+	}
+	order := make(map[string]int, len(tr.Steps))
+	for i, step := range tr.Steps {
+		order[step.StepID] = i
+	}
+	filtered := c.ToolCalls[:0]
+	for _, call := range c.ToolCalls {
+		if i, ok := order[call.StepID]; ok && i < target {
+			filtered = append(filtered, call)
+		}
+	}
+	c.ToolCalls = filtered
 	return c, nil
 }

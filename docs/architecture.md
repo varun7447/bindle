@@ -9,7 +9,7 @@ agent + Bindle SDK ──OTLP/HTTP──► bindle-ingest ──► OpenSearch �
                                                         tenants, users, keys, settings, alerts
 ```
 
-On AWS, ingest puts batches on Amazon Kinesis and `bindle-processor` writes OpenSearch; locally, ingest writes OpenSearch directly. `bindle-alerts` reads both stores and sends alerts.
+On AWS, ingest puts batches on Amazon Kinesis and `bindle-processor` writes OpenSearch; locally, ingest writes OpenSearch directly. Both paths apply the same internal `bindle.data.v1` contract after normalization, redaction and pricing; AWS serializes the envelope for delivery and local writes validate it at the sink boundary. `bindle-alerts` reads both stores and sends alerts.
 
 ## Design rules
 
@@ -25,8 +25,10 @@ On AWS, ingest puts batches on Amazon Kinesis and `bindle-processor` writes Open
 Ingest authenticates the key, decodes OTLP (protobuf or JSON, optionally gzip), normalizes each span into a step, redacts, computes cost and applies the tenant's SDK settings.
 
 - **Locally** (`BINDLE_SINK=opensearch`) it batches and writes OpenSearch itself.
-- **On AWS** (`BINDLE_SINK=stream`) it puts each request's steps on a **Kinesis** stream as one gzipped record, keyed by tenant. Anything over a record's 1 MB limit goes to S3 under `spool/`, and the record carries a pointer. If Kinesis throttles, ingest answers 503 so exporters retry.
+- **On AWS** (`BINDLE_SINK=stream`) it puts each request's steps on a **Kinesis** stream as one gzipped `bindle.data.v1` record, keyed by the authenticated tenant. The envelope carries the source, trace IDs, event and idempotency IDs, event/receive times, redaction state and at-least-once delivery semantics. Anything over a record's 1 MB limit goes to S3 under `spool/`, and the record carries a validated pointer. If Kinesis throttles, ingest answers 503 so exporters retry.
 - **`bindle-processor`** reads the stream and writes OpenSearch. Instances share shards through leases in the control-plane database; after resharding, parent shards are read before their children. Each batch is written before its checkpoint is saved (at-least-once), which is safe because writes are idempotent.
+
+**Data-plane contract:** the envelope is assigned only after authentication and server-side normalization/redaction. A client cannot select the tenant, and a retry of the same normalized batch reuses its idempotency key. New readers accept the current contract and legacy `v=1` records so retained Kinesis data remains replayable during upgrades. `dataplane.Replay` replays newline-delimited redacted captures into processor or connector test callbacks. The contract fixtures live in `backend/internal/dataplane/testdata/`.
 
 **Large payloads:** an input, output or reasoning field over 32 KB goes to S3 (a local directory in the docker stack) under `tenants/<tenant>/…`, after redaction. The index keeps a 4 KB preview and a reference; the console loads the full text, up to 1 MB per field. A byte budget on ingest's buffer turns floods of large payloads into 503 backpressure rather than memory exhaustion.
 
@@ -61,7 +63,7 @@ Owners and admins can change, from **Settings → SDK settings**, without a rede
 
 ## Model prices
 
-Costs are computed at ingest, when a step arrives, from `backend/pricing.json` (published list prices with source and date) or from the workspace's own prices (**Settings → Model prices**, `PUT /api/prices`). Workspace prices win and are marked on the step (`bindle.price_source=workspace`). They match models like the list does (exact provider/model, then model, then model plus a date or version suffix), never reach the SDK, and apply only to steps that arrive after they're saved. Without a cached-input price, calls that used cached tokens stay unpriced.
+Costs are computed at ingest, when a step arrives, from `backend/pricing.json` (published list prices with source, publication date and optional effective interval) or from the workspace's own prices (**Settings → Model prices**, `PUT /api/prices`). Workspace prices win and are marked on the step (`bindle.price_source=workspace`). They match models like the list does (exact provider/model, then model, then model plus a date or version suffix), never reach the SDK, and apply only to steps that arrive after they're saved. Effective-dated list prices use the step's event time, so historical costs remain stable. Without a cached-input price, calls that used cached tokens stay unpriced.
 
 ## Sessions, feedback and search
 
@@ -69,6 +71,7 @@ Costs are computed at ingest, when a step arrives, from `backend/pricing.json` (
 - **Feedback** (`bindle.feedback()`) is an eval step with `score_source=user`, usually sent later with the run's trace ID (`bindle.current_trace_id()`); it rolls up to the run's session.
 - **Outcomes** (`bindle.outcome()`) are eval steps with `score_source=outcome`. `GET /api/economics` joins them to the run rollups by trace: per agent version, priced cost divided by runs with a passing outcome, and wasted spend (failed runs and failed outcomes). Agents that send no outcomes use "no step failed and no negative feedback" instead; the response says which definition each agent used. Runs with unpriced model calls are counted, never estimated.
 - **Problem runs to datasets**: `POST /api/datasets/{id}/items/from-problems` copies up to 50 recent runs from a failure group (step name and error pattern), negative feedback, failed scores or failed runs into a dataset, labelling each item with its source. `GET /api/problems/suggestions` proposes checks that would catch them (no step fails, the error text doesn't reach the user, the tool good runs always call, a step budget, valid JSON), graded against the problem runs and compared with the agent's recent good runs; nothing is saved until the user confirms.
+- **Review queue** samples failed runs, negative feedback and failed scores into append-only review cases. Each decision has an audit row, the queue reports reviewer agreement when a case has multiple decisions, and accepted cases can be copied into a curated dataset. Dataset revisions advance when items are added or removed; experiments record the revision they evaluated.
 - **Search** is OpenSearch full-text over step input, output, errors and names (simple query syntax), one hit per run, with highlighted snippets. Redacted values stay redacted; offloaded fields are searched in their preview.
 
 ## Evals and replay
@@ -136,4 +139,4 @@ Secrets stored in the control plane (alert channel targets such as Slack webhook
 
 ## Framework support
 
-Spans are normalized from OpenInference, the OpenTelemetry GenAI conventions and Bindle's own attributes. Checked end to end with stub models (see `examples/frameworks/`): LangChain/LangGraph, Strands Agents, Google ADK and Microsoft Agent Framework. Microsoft Foundry Agent Service is supported from its source but not yet run against a real Foundry project.
+Spans are normalized from OpenInference, the OpenTelemetry GenAI conventions and Bindle's own attributes. Checked end to end with stub models (see `examples/frameworks/`): LangChain/LangGraph, Strands Agents, Google ADK and Microsoft Agent Framework. IBM Bob-built agents are supported through standard OTLP runtime spans and have a versioned normalizer contract fixture. Microsoft Foundry Agent Service is supported from its source but not yet run against a real Foundry project.

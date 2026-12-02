@@ -1,6 +1,63 @@
 {
-  "_comment": "USD per million tokens, Standard tier, global routing. Copied from each provider's pricing page on the as_of date (source per entry); never estimated. Keys are provider/model; a key also prices dated or versioned IDs of the same model (claude-opus-4-5-20251101, gpt-4o-2024-08-06), never a different model. Models missing here, cached tokens without a published cached price, and partner platforms (Bedrock, Vertex, Azure OpenAI) are reported as cost unknown.",
-  "_not_modeled": "Anthropic cache writes (billed at 1.25x/2x input; counted here as base input), Anthropic US-only inference_geo (1.1x), OpenAI cache writes, batch and priority tiers, and dated price changes. Google Gemini is not included yet: its page has prices that change on 2026-12-01 and 2027-01-01, which needs effective-dated entries.",
+  "_comment": "USD per million tokens, Standard tier, global routing. Copied from each provider's pricing page on the as_of date (source per entry); never estimated. Keys are provider/model; a key also prices dated or versioned IDs of the same model (claude-opus-4-5-20251101, gpt-4o-2024-08-06), never a different model. Models missing here, cached tokens without a published cached price, and partner platforms (Bedrock, Vertex, Azure OpenAI) are reported as cost unknown. A model may be an array of effective-dated entries.",
+  "_not_modeled": "Anthropic cache writes (billed at 1.25x/2x input; counted here as base input), Anthropic US-only inference_geo (1.1x), OpenAI cache writes, batch and priority tiers, and Gemini cache storage charges. Gemini token prices that change on 2026-12-01 and 2027-01-01 are represented as effective-dated entries.",
+  "google/gemini-4-argon": [
+    {
+      "input_per_mtok": 2,
+      "cached_input_per_mtok": 0.1,
+      "output_per_mtok": 10,
+      "source": "https://ai.google.dev/gemini-api/docs/pricing",
+      "as_of": "2026-11-25",
+      "effective_from": "2026-11-25",
+      "effective_to": "2026-12-01"
+    },
+    {
+      "input_per_mtok": 4,
+      "cached_input_per_mtok": 0.2,
+      "output_per_mtok": 20,
+      "source": "https://ai.google.dev/gemini-api/docs/pricing",
+      "as_of": "2026-11-25",
+      "effective_from": "2026-12-01"
+    }
+  ],
+  "google/gemini-3.8-flash": [
+    {
+      "input_per_mtok": 0.75,
+      "cached_input_per_mtok": 0.075,
+      "output_per_mtok": 3.75,
+      "source": "https://ai.google.dev/gemini-api/docs/pricing",
+      "as_of": "2026-11-25",
+      "effective_from": "2026-11-25",
+      "effective_to": "2027-01-01"
+    },
+    {
+      "input_per_mtok": 1.5,
+      "cached_input_per_mtok": 0.15,
+      "output_per_mtok": 7.5,
+      "source": "https://ai.google.dev/gemini-api/docs/pricing",
+      "as_of": "2026-11-25",
+      "effective_from": "2027-01-01"
+    }
+  ],
+  "google/gemini-3.6-flash": [
+    {
+      "input_per_mtok": 0.75,
+      "cached_input_per_mtok": 0.075,
+      "output_per_mtok": 3.75,
+      "source": "https://ai.google.dev/gemini-api/docs/pricing",
+      "as_of": "2026-11-25",
+      "effective_from": "2026-11-25",
+      "effective_to": "2027-01-01"
+    },
+    {
+      "input_per_mtok": 1.5,
+      "cached_input_per_mtok": 0.15,
+      "output_per_mtok": 7.5,
+      "source": "https://ai.google.dev/gemini-api/docs/pricing",
+      "as_of": "2026-11-25",
+      "effective_from": "2027-01-01"
+    }
+  ],
   "anthropic/claude-fable-5-2": {
     "input_per_mtok": 8,
     "cached_input_per_mtok": 0.2,

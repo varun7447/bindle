@@ -2,9 +2,11 @@ package cost
 
 import (
 	"math"
+	"os"
 	"path/filepath"
 	"runtime"
 	"testing"
+	"time"
 )
 
 func near(a, b float64) bool { return math.Abs(a-b) < 1e-9 }
@@ -72,6 +74,60 @@ func TestCompute(t *testing.T) {
 	}
 }
 
+func TestEffectiveDatedPricesUseInclusiveExclusiveBoundaries(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "pricing.json")
+	data := []byte(`{
+	  "google/gemini-test": [
+	    {"input_per_mtok": 1, "output_per_mtok": 2, "cached_input_per_mtok": 0.1, "source": "https://example.test/gemini", "as_of": "2026-11-01", "effective_from": "2026-01-01", "effective_to": "2027-01-01"},
+	    {"input_per_mtok": 3, "output_per_mtok": 4, "cached_input_per_mtok": 0.3, "source": "https://example.test/gemini", "as_of": "2026-12-01", "effective_from": "2027-01-01"}
+	  ]
+	}`)
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	tb, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := time.Date(2026, 12, 31, 23, 59, 59, 0, time.UTC)
+	at := time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)
+	after := time.Date(2027, 1, 1, 0, 0, 1, 0, time.UTC)
+	for _, tc := range []struct {
+		name string
+		when time.Time
+		in   float64
+	}{
+		{"before", before, 1},
+		{"at", at, 3},
+		{"after", after, 3},
+	} {
+		p, ok := tb.LookupAt("google", "gemini-test", tc.when)
+		if !ok || p.InputPerMTok != tc.in {
+			t.Errorf("%s: price=%+v ok=%v", tc.name, p, ok)
+		}
+		if got, ok := tb.ComputeAt("google", "gemini-test", 1_000_000, 0, 0, tc.when); !ok || !near(got, tc.in) {
+			t.Errorf("%s: cost=%v known=%v", tc.name, got, ok)
+		}
+	}
+	if _, ok := tb.LookupAt("google", "gemini-test", time.Date(2025, 12, 31, 0, 0, 0, 0, time.UTC)); ok {
+		t.Fatal("a schedule with an explicit start must not price before that start")
+	}
+}
+
+func TestLoadRejectsOverlappingEffectivePrices(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "pricing.json")
+	data := []byte(`{"m":[
+	  {"input_per_mtok":1,"effective_from":"2026-01-01","effective_to":"2027-01-01"},
+	  {"input_per_mtok":2,"effective_from":"2026-12-01"}
+	]}`)
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(path); err == nil {
+		t.Fatal("expected overlapping schedule to be rejected")
+	}
+}
+
 // The shipped table loads, and spot-checks against the providers' pages.
 func TestShippedTable(t *testing.T) {
 	_, here, _, _ := runtime.Caller(0)
@@ -100,6 +156,17 @@ func TestShippedTable(t *testing.T) {
 		if !ok || !near(got, c.want) {
 			t.Errorf("%s/%s: got %v %v, want %v", c.provider, c.model, got, ok, c.want)
 		}
+	}
+	beforeGeminiChange := time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
+	afterGeminiChange := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	if p, ok := tb.LookupAt("google", "gemini-4-argon", beforeGeminiChange); !ok || p.InputPerMTok != 2 {
+		t.Errorf("Gemini pre-change price: %+v %v", p, ok)
+	}
+	if p, ok := tb.LookupAt("google", "gemini-4-argon", afterGeminiChange); !ok || p.InputPerMTok != 4 {
+		t.Errorf("Gemini post-change price: %+v %v", p, ok)
+	}
+	if got, ok := tb.ComputeAt("google", "gemini-3.8-flash", 1_000_000, 1_000_000, 0, afterGeminiChange); !ok || !near(got, 0.75+3.75) {
+		t.Errorf("Gemini dated cost: %v %v", got, ok)
 	}
 	if _, ok := tb.Compute("openai", "gpt-5-pro", 1000, 0, 10); ok {
 		t.Error("gpt-5-pro has no published cached price")

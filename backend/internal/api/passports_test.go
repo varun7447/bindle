@@ -58,6 +58,10 @@ type driftStore struct {
 	calls uint64
 }
 
+func (d *driftStore) PassportPreflight(_ context.Context, _ string, p *passport.Passport, _ time.Time, _ time.Time) (query.PassportPreflight, error) {
+	return query.PassportPreflight{Agent: p.Agent, Steps: 3, Runs: 2}, nil
+}
+
 func (d *driftStore) PassportDrift(context.Context, string, time.Time, time.Time) ([]query.DriftSignal, error) {
 	return []query.DriftSignal{{Kind: passport.ToolNotAllowed, Agent: "refunds", Steps: 2, Runs: 1, Reasons: map[string]uint64{"tool_not_allowed:x": 2}}}, nil
 }
@@ -117,6 +121,25 @@ func TestPassportEndpoints(t *testing.T) {
 	}
 	if body["explanations"].(map[string]any)[passport.EgressBlocked] == nil {
 		t.Fatal("missing explanations")
+	}
+
+	// Historical preflight is owner-only and returns an explicit result without storing the proposal.
+	if w, _ := send(t, h, "POST", "/api/agents/passport/preflight", "member-a", `{"window":"7d","passport":{"version":"bindle.passport/v1","agent":"refunds","owner":"o"}}`); w.Code != 403 {
+		t.Fatalf("member ran preflight: %d", w.Code)
+	}
+	if w, body := send(t, h, "POST", "/api/agents/passport/preflight", "tok-a", `{"window":"7d","passport":{"version":"bindle.passport/v1","agent":"refunds","owner":"o"}}`); w.Code != 200 ||
+		body["ok"] != true || body["preflight"].(map[string]any)["steps"] != float64(3) {
+		t.Fatalf("preflight %d %v", w.Code, body)
+	}
+	if w, body := send(t, h, "POST", "/api/agents/passport/preflight", "tok-a", `{"window":"7d","passport":{"version":"bindle.passport/v1","agent":"refunds","owner":"o","data_classes":{"egress_block":["IBAN"]}}}`); w.Code != 200 ||
+		body["ok"] != false || !strings.Contains(body["error"].(string), "IBAN") {
+		t.Fatalf("invalid preflight passport %d %v", w.Code, body)
+	}
+	if w, _ := send(t, h, "POST", "/api/agents/passport/preflight", "tok-a", `{"window":"90d","passport":{"version":"bindle.passport/v1","agent":"refunds","owner":"o"}}`); w.Code != 400 {
+		t.Fatalf("invalid preflight window: %d", w.Code)
+	}
+	if w, _ := send(t, h, "POST", "/api/agents/passport/preflight", "tok-a", `{"window":"7d"}`); w.Code != 400 {
+		t.Fatalf("missing preflight passport: %d", w.Code)
 	}
 
 	// Management keys: members can list but not create or revoke.

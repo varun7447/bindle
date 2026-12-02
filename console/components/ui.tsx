@@ -1,9 +1,11 @@
 import Link from 'next/link';
+import { Card } from '@heroui/react';
 import { ApiError } from '@/lib/api';
 import { formatCost, formatDuration, formatRelative, formatTime } from '@/lib/format';
 import { stepKind } from '@/lib/steps';
 import type { Delta } from '@/lib/insights';
 import type { Run } from '@/lib/types';
+import { RunsDataGrid } from './RunsDataGrid';
 
 /** Status: icon + label, color is only reinforcement. */
 export function StatusBadge({ status }: { status: string }) {
@@ -38,8 +40,9 @@ export function KindChip({ type }: { type: string }) {
 
 /** A "?" with a plain-language definition (hover or focus). */
 export function Help({ children }: { children: React.ReactNode }) {
+  const label = typeof children === 'string' ? children : 'Definition';
   return (
-    <span className="help" tabIndex={0} role="note" aria-label="Definition">
+    <span className="help" tabIndex={0} role="note" aria-label={label}>
       ?<span className="help-text">{children}</span>
     </span>
   );
@@ -59,7 +62,7 @@ export function DeltaText({ d, vs }: { d: Delta; vs: string }) {
 
 export function Tile({ label, value, note, help, delta, vs, icon }: { label: string; value: string; note?: string; help?: string; delta?: Delta; vs?: string; icon?: React.ReactNode }) {
   return (
-    <div className="panel tile">
+    <Card className="panel tile heroui-tile" variant="default">
       <div className="tile-label">
         {icon ? <span className="tile-icon" aria-hidden="true">{icon}</span> : null}
         {label}
@@ -68,7 +71,7 @@ export function Tile({ label, value, note, help, delta, vs, icon }: { label: str
       <div className="tile-value">{value}</div>
       {delta && vs ? <DeltaText d={delta} vs={vs} /> : null}
       {note ? <div className="tile-note">{note}</div> : null}
-    </div>
+    </Card>
   );
 }
 
@@ -103,55 +106,7 @@ export function ApiErrorPanel({ error }: { error: unknown }) {
 }
 
 export function RunsTable({ runs, now }: { runs: Run[]; now: number }) {
-  if (runs.length === 0) return <div className="empty">No runs match.</div>;
-  return (
-    <div style={{ overflowX: 'auto' }}>
-      <table>
-        <thead>
-          <tr>
-            <th>Status</th>
-            <th>Agent</th>
-            <th>Started</th>
-            <th className="num">Duration</th>
-            <th className="num">Steps</th>
-            <th className="num">Cost</th>
-            <th>Environment</th>
-            <th>Trace</th>
-          </tr>
-        </thead>
-        <tbody>
-          {runs.map((r) => (
-            <tr key={r.trace_id} className="row-link">
-              <td>
-                <StatusBadge status={r.status} />
-              </td>
-              <td className="truncate">
-                <Link href={`/traces/${r.trace_id}`} className="row-anchor">
-                  {r.agent || 'Unnamed agent'}
-                </Link>
-                {r.agent_version ? <span className="sub"> · {r.agent_version}</span> : null}
-              </td>
-              <td title={formatTime(r.started_at)}>{formatRelative(r.started_at, now)}</td>
-              <td className="num">{formatDuration(r.duration_ms)}</td>
-              <td className="num">
-                {r.steps}
-                {r.failed_steps ? <span style={{ color: 'var(--critical-text)' }}> · {r.failed_steps} failed</span> : null}
-              </td>
-              <td className="num" title={r.cost_partial ? `${r.cost_unknown_steps} model step(s) have no known price` : undefined}>
-                {formatCost(r.cost_usd, r.cost_partial)}
-              </td>
-              <td>{r.environment || <span className="sub">—</span>}</td>
-              <td>
-                <Link href={`/traces/${r.trace_id}`} className="mono" tabIndex={-1}>
-                  {r.trace_id.slice(0, 10)}…
-                </Link>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
+  return <RunsDataGrid runs={runs} now={now} />;
 }
 
 /** Awaits a promise, returning data or the error for inline rendering. */

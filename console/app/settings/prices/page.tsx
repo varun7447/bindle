@@ -1,4 +1,5 @@
 import { ApiErrorPanel, settle } from '@/components/ui';
+import { SettingsSectionHeader } from '@/components/SettingsSectionHeader';
 import { ApiError, api } from '@/lib/api';
 import { one } from '@/lib/ids';
 import { requireSession } from '@/lib/auth';
@@ -20,12 +21,11 @@ export default async function PricesPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <div className="section-intro">
-        <div className="sub">
-          Enter what you actually pay: a negotiated discount, batch pricing, or a model the list doesn&apos;t cover (Bedrock, Vertex, Azure,
-          self-hosted). Workspace prices replace list prices for runs that arrive after you save; costs already recorded don&apos;t
-          change. Leave cached input empty if you don&apos;t know it: calls that used cached tokens are then shown as unpriced, never
-          guessed.
-        </div>
+        <SettingsSectionHeader
+          eyebrow="Cost governance"
+          title="Model prices"
+          description={<>Enter what you actually pay, including negotiated, batch, Bedrock, Vertex, Azure, or self-hosted pricing. Historical costs never change after saving.</>}
+        />
       </div>
       {!prices.ok ? (
         <ApiErrorPanel error={prices.error} />

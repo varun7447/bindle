@@ -118,6 +118,16 @@ def invoke(payload):
     note: 'Runtime: set BINDLE_API_KEY and BINDLE_ENDPOINT on the agent runtime, plus DISABLE_ADOT_OBSERVABILITY=true unless you also want CloudWatch. Gateway spans arrive through the CloudWatch span connector in deploy/connectors/cloudwatch-spans. Full guide: examples/agentcore.',
   },
   {
+    id: 'ibm-bob',
+    label: 'IBM Bob',
+    install: '# No Bindle package required: instrument the Bob-built agent runtime with OpenTelemetry',
+    code: `export OTEL_EXPORTER_OTLP_TRACES_PROTOCOL=http/protobuf
+export OTEL_EXPORTER_OTLP_ENDPOINT={{ENDPOINT}}
+export OTEL_EXPORTER_OTLP_HEADERS="authorization=Bearer $BINDLE_API_KEY"
+export OTEL_SERVICE_NAME=ibm-bob-agent`,
+    note: 'This observes the runtime created or edited in Bob, not Bob editor activity. Bindle recognizes IBM Bob source scopes and standard gen_ai.* spans. Full guide: docs/integrations/ibm-bob.md.',
+  },
+  {
     id: 'llm-clients',
     label: 'OpenAI / Anthropic / Bedrock clients',
     install: "pip install 'bindle-sdk[openai,anthropic,bedrock]'",

@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "framework": "Bindle SDK",
+  "release": "1.0.0",
+  "cases": [
+    {
+      "name": "success-decision",
+      "span": {
+        "TraceID": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "SpanID": "eeeeeeeeeeeeeeee",
+        "Name": "route_claim",
+        "ScopeName": "bindle.sdk",
+        "ScopeVersion": "1.0.0",
+        "Attributes": {
+          "bindle.step.type": "decision",
+          "bindle.agent.name": "claims-agent",
+          "bindle.decision.chosen": "manual_review"
+        }
+      },
+      "expect": {
+        "type": "decision",
+        "status": "success",
+        "framework": "Bindle SDK",
+        "agent_name": "claims-agent"
+      }
+    },
+    {
+      "name": "failure-tool",
+      "span": {
+        "TraceID": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "SpanID": "eeeeeeeeeeeeeeee",
+        "Name": "submit_claim",
+        "ScopeName": "bindle.sdk",
+        "ScopeVersion": "1.0.0",
+        "StatusCode": 2,
+        "StatusMessage": "claims API rejected request",
+        "Attributes": {
+          "bindle.step.type": "tool_call",
+          "bindle.tool.name": "submit_claim"
+        }
+      },
+      "expect": {
+        "type": "tool_call",
+        "status": "failure",
+        "framework": "Bindle SDK",
+        "tool_name": "submit_claim",
+        "error_message": "claims API rejected request"
+      }
+    },
+    {
+      "name": "tool-call-redacts-content",
+      "span": {
+        "TraceID": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "SpanID": "eeeeeeeeeeeeeeee",
+        "Name": "get_claim",
+        "ScopeName": "bindle.sdk",
+        "ScopeVersion": "1.0.0",
+        "Attributes": {
+          "bindle.step.type": "tool_call",
+          "bindle.tool.name": "get_claim",
+          "bindle.input": "{\"email\":\"alice@example.com\"}",
+          "bindle.output": "claim found"
+        }
+      },
+      "expect": {
+        "type": "tool_call",
+        "framework": "Bindle SDK",
+        "tool_name": "get_claim",
+        "input_contains": ["[REDACTED:EMAIL]"],
+        "output_contains": ["claim found"],
+        "attributes_absent": ["bindle.input", "bindle.output"]
+      }
+    },
+    {
+      "name": "llm-content-redacts-user-data",
+      "span": {
+        "TraceID": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "SpanID": "eeeeeeeeeeeeeeee",
+        "Name": "respond",
+        "ScopeName": "bindle.sdk",
+        "ScopeVersion": "1.0.0",
+        "Attributes": {
+          "bindle.step.type": "llm_call",
+          "bindle.input": "Help alice@example.com",
+          "bindle.output": "I can help"
+        }
+      },
+      "expect": {
+        "type": "llm_call",
+        "framework": "Bindle SDK",
+        "input_contains": ["[REDACTED:EMAIL]"],
+        "output_contains": ["I can help"]
+      }
+    }
+  ]
+}

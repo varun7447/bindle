@@ -53,11 +53,13 @@ func TestCompare(t *testing.T) {
 
 func TestExpected(t *testing.T) {
 	got, err := Expected([]byte(`{"_comment":"x","a/m":{"input_per_mtok":5,"output_per_mtok":25,"cached_input_per_mtok":0.5,"source":"https://s","as_of":"2026-11-01"},
-		"b/m":{"input_per_mtok":1,"output_per_mtok":2}}`))
+		"b/m":{"input_per_mtok":1,"output_per_mtok":2},
+		"c/m":[{"input_per_mtok":2,"output_per_mtok":8,"source":"https://s","as_of":"2026-11-01"},
+		       {"input_per_mtok":3,"output_per_mtok":12,"source":"https://s","as_of":"2027-01-01"}]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 1 || len(got["https://s"]) != 3 {
+	if len(got) != 1 || len(got["https://s"]) != 7 {
 		t.Errorf("expected %v", got)
 	}
 }

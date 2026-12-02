@@ -84,6 +84,7 @@ func run(log *slog.Logger) error {
 	e := &alerts.Evaluator{
 		Store: cs, Detect: ss, Deliver: d, Log: log,
 		Budgets: &alerts.Budgets{Store: cs, Channels: cs, Spend: ss, Deliver: d, Log: log},
+		Proofs: cs,
 	}
 	// Passports: passport_drift rules, and rate-limit and budget drift in
 	// agents' ledgers (workspaces with the passports and ledger features).

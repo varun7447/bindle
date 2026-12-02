@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { BotIcon, ChartIcon, CheckCircleIcon, LayersIcon } from '@/components/Icons';
+import { AlertIcon, BotIcon, ChartIcon, CheckCircleIcon, LayersIcon } from '@/components/Icons';
 import { ApiErrorPanel, Help, settle } from '@/components/ui';
 import { type Delta } from '@/lib/insights';
 import { api } from '@/lib/api';
@@ -12,9 +12,13 @@ import { formatCost, formatCount, formatDuration, formatPercent, formatRelative 
 import { WINDOWS, WINDOW_MS, asWindow, one } from '@/lib/ids';
 import { topicRows, topicsSummary } from '@/lib/topics';
 import { AgentTabs } from './AgentTabs';
+import { AgentScope } from './AgentScope';
 import { PassportPanel } from './PassportPanel';
+import { ContractCenter } from './ContractCenter';
 import { Grading } from './Grading';
 import { gradingOn } from '@/lib/grading';
+import { PageHeader } from '@/components/PageHeader';
+import { RouteButton } from '@/components/RouteButton';
 
 export const dynamic = 'force-dynamic';
 
@@ -81,29 +85,57 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
     const s = p.toString();
     return s ? `/agents?${s}` : '/agents';
   };
+  const totalRuns = rows.reduce((sum, row) => sum + row.v.runs, 0);
+  const totalFailures = rows.reduce((sum, row) => sum + row.v.failed_runs, 0);
+  const aggregateFailureRate = totalRuns ? totalFailures / totalRuns : 0;
 
   return (
     <>
-      <div className="page-head">
-        <div>
-          <h1 className="title">
-            <span className="title-icon" aria-hidden="true">
-              <BotIcon />
-            </span>
-            Agents
-          </h1>
-          <div className="sub">{WINDOW_LABEL[window]} · compare versions, check tools</div>
-        </div>
-        <div className="seg" role="group" aria-label="Time range">
-          {WINDOWS.map((w) => (
-            <Link key={w} href={q({ agent, window: w })} aria-current={w === window ? 'true' : undefined}>
-              {w}
-            </Link>
-          ))}
-        </div>
-      </div>
-
+      <PageHeader
+        icon={<BotIcon />}
+        eyebrow="Performance"
+        title="Agents"
+        description={`${WINDOW_LABEL[window]} · compare versions, check tools`}
+        meta={
+          <div className="seg" role="group" aria-label="Time range">
+            {WINDOWS.map((w) => (
+              <Link key={w} href={q({ agent, window: w })} aria-current={w === window ? 'true' : undefined}>
+                {w}
+              </Link>
+            ))}
+          </div>
+        }
+      />
       {ledgerOn || learningFlag ? <AgentTabs agent={agent} current="overview" ledger={ledgerOn} learning={learningFlag} /> : null}
+      <AgentScope
+        agents={agents.map((item) => item.agent)}
+        agent={agent}
+        hrefForAgent={(name) => q({ agent: name, window })}
+        metrics={[
+          { label: 'Runs', value: formatCount(totalRuns) },
+          { label: 'Versions', value: formatCount(rows.length) },
+          { label: 'Failure rate', value: formatPercent(aggregateFailureRate) },
+        ]}
+      />
+
+      <div className="workspace-page">
+      {agent !== undefined ? (
+        <ContractCenter
+          agent={agent}
+          window={window}
+          checks={checks?.ok ? checks.data : undefined}
+          grading={grading?.ok ? grading.data : undefined}
+          passportsOn={passportsOn}
+        />
+      ) : null}
+      <nav className="section-jump" aria-label="Agent sections">
+        <span className="sub">Jump to</span>
+        <a href="#versions-h">Reliability</a>
+        <a href="#economics-h">Cost</a>
+        <a href="#checks-h">Evals</a>
+        <a href="#topics-h">User signals</a>
+        <a href="#tools-h">Tools</a>
+      </nav>
 
       {!ins.ok ? <ApiErrorPanel error={ins.error} /> : null}
 
@@ -121,13 +153,6 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
           <div className="empty">No runs in this period.</div>
         ) : (
           <>
-            <nav className="chips" aria-label="Agent" style={{ padding: '10px 18px 0' }}>
-              {agents.map((a) => (
-                <Link key={a.agent || '(none)'} href={q({ agent: a.agent, window })} className="chip" aria-current={a.agent === agent ? 'true' : undefined}>
-                  {a.agent || 'Unnamed agent'}
-                </Link>
-              ))}
-            </nav>
             {summary ? (
               <div className="banner-detail" style={{ padding: '10px 18px 0' }} role="status">
                 {summary}
@@ -258,7 +283,10 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
               <CheckCircleIcon />
               Cost per successful outcome
             </h2>
-            <Link href={problemHref({ kind: 'failed_runs', agent, window })}>Turn failed runs into eval cases →</Link>
+            <RouteButton href={problemHref({ kind: 'failed_runs', agent, window })} variant="primary" size="sm">
+              <AlertIcon />
+              Turn failed runs into eval cases
+            </RouteButton>
           </div>
           {!econ.ok ? (
             <div style={{ padding: 18 }}>
@@ -327,7 +355,10 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
               <CheckCircleIcon />
               Checks and scores
             </h2>
-            <Link href="/evals">Manage checks →</Link>
+            <RouteButton href="/evals" variant="secondary" size="sm">
+              <CheckCircleIcon />
+              Manage checks
+            </RouteButton>
           </div>
           {checks && !checks.ok ? (
             <div style={{ padding: 18 }}>
@@ -536,6 +567,7 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
           Includes tools behind MCP servers and Amazon Bedrock AgentCore Gateway (through the CloudWatch span connector). Result sizes need content capture on.
         </p>
       </section>
+      </div>
     </>
   );
 }

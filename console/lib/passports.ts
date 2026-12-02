@@ -34,6 +34,30 @@ export interface AgentPassportResponse {
   history: PassportVersion[];
 }
 
+export interface PassportPreflightExample {
+  trace_id: string;
+  step_id: string;
+  name: string;
+}
+
+export interface PassportPreflightViolation {
+  kind: string;
+  detail: string;
+  steps: number;
+  runs: number;
+  examples?: PassportPreflightExample[];
+}
+
+export interface PassportPreflight {
+  agent: string;
+  window: string;
+  steps: number;
+  runs: number;
+  violations?: PassportPreflightViolation[];
+  unknown?: string[];
+  truncated: boolean;
+}
+
 export interface DriftSignal {
   kind: string;
   agent: string;
@@ -78,6 +102,7 @@ export const SCOPE_LABEL: Record<string, string> = {
   'passport:write': 'Push passports',
   'vault:sync': 'Sync the knowledge vault',
   'skills:write': 'Push skills',
+  'data-plane:health': 'Publish data-plane health',
 };
 
 export const DRIFT_LABEL: Record<string, string> = {

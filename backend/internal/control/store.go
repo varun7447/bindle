@@ -24,6 +24,14 @@ type Store struct {
 // ErrNotFound means the row does not exist for this tenant.
 var ErrNotFound = errors.New("control: not found")
 
+// ErrImmutable means an append-only record already exists with different
+// evidence.
+var ErrImmutable = errors.New("control: immutable record")
+
+// ErrStale means a submitted evidence record targets an older immutable
+// dataset revision.
+var ErrStale = errors.New("control: stale evidence")
+
 // Roles a member can have. Owners and admins manage keys.
 const (
 	RoleOwner  = "owner"

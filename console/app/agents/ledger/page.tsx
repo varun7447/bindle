@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { BotIcon, LayersIcon } from '@/components/Icons';
+import { Button } from '@heroui/react';
+import { BotIcon, DownloadIcon, LayersIcon } from '@/components/Icons';
 import { ApiErrorPanel, Help, settle } from '@/components/ui';
 import { api } from '@/lib/api';
 import { requireSession } from '@/lib/auth';
@@ -8,10 +9,13 @@ import { formatCount } from '@/lib/format';
 import { one } from '@/lib/ids';
 import { LEDGER_DAYS, asLedgerDays, entryCost, ledgerSentence, shortHash, summaryHref, utcDay, utcStamp } from '@/lib/ledger';
 import { AgentTabs } from '../AgentTabs';
+import { AgentScope } from '../AgentScope';
+import { PageHeader } from '@/components/PageHeader';
 
 export const dynamic = 'force-dynamic';
 
 const ICON = { good: '✓', critical: '✕', empty: '–' } as const;
+const LEDGER_PAGE_SIZE = 25;
 
 export default async function LedgerPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireSession('/agents/ledger');
@@ -28,7 +32,9 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
   const choices = agent !== undefined && !agents.includes(agent) ? [agent, ...agents] : agents;
 
   const [list, check] =
-    agent !== undefined ? await Promise.all([settle(api.ledger(agent, days, before)), settle(api.ledgerVerify(agent, days))]) : [undefined, undefined];
+    agent !== undefined
+      ? await Promise.all([settle(api.ledger(agent, days, before, LEDGER_PAGE_SIZE)), settle(api.ledgerVerify(agent, days))])
+      : [undefined, undefined];
   const head = check?.ok ? ledgerSentence(check.data.result, days) : null;
   const q = (o: Record<string, string | undefined>) => {
     const p = new URLSearchParams();
@@ -40,36 +46,30 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <div className="page-head">
-        <div>
-          <h1 className="title">
-            <span className="title-icon" aria-hidden="true">
-              <BotIcon />
-            </span>
-            Agents
-          </h1>
-          <div className="sub">Ledger · a tamper-evident record of what each agent saw, decided, called and cost</div>
-        </div>
-        <div className="seg" role="group" aria-label="Period">
-          {LEDGER_DAYS.map((d) => (
-            <Link key={d} href={q({ agent, days: String(d) })} aria-current={d === days ? 'true' : undefined}>
-              {d === 1 ? 'Today' : `${d}d`}
-            </Link>
-          ))}
-        </div>
-      </div>
+      <PageHeader
+        icon={<BotIcon />}
+        eyebrow="Governance"
+        title="Agents"
+        description="Ledger · a tamper-evident record of what each agent saw, decided, called and cost"
+        meta={
+          <div className="seg" role="group" aria-label="Period">
+            {LEDGER_DAYS.map((d) => (
+              <Link key={d} href={q({ agent, days: String(d) })} aria-current={d === days ? 'true' : undefined}>
+                {d === 1 ? 'Today' : `${d}d`}
+              </Link>
+            ))}
+          </div>
+        }
+      />
 
       <AgentTabs agent={agent} current="ledger" learning={features.data.features.includes('learning_loop')} />
 
-      {choices.length > 0 ? (
-        <nav className="chips" aria-label="Agent" style={{ marginBottom: 16 }}>
-          {choices.map((a) => (
-            <Link key={a || '(none)'} href={q({ agent: a, days: String(days) })} className="chip" aria-current={a === agent ? 'true' : undefined}>
-              {a || 'Unnamed agent'}
-            </Link>
-          ))}
-        </nav>
-      ) : null}
+      <AgentScope
+        agents={choices}
+        agent={agent}
+        hrefForAgent={(name) => q({ agent: name, days: String(days) })}
+        description="Ledger entries and integrity checks below are scoped to this agent."
+      />
 
       {agent === undefined ? (
         <section className="panel">
@@ -108,9 +108,10 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
                 Another day
               </label>
               <input id="ledger-day" type="date" name="day" required defaultValue={recentDays[0]} />
-              <button type="submit" className="btn btn-sm">
+              <Button type="submit" variant="secondary" size="sm" className="agent-action-button">
+                <DownloadIcon />
                 Download summary
-              </button>
+              </Button>
             </form>
           </section>
 
@@ -129,8 +130,15 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
             ) : list?.ok && list.data.entries.length === 0 ? (
               <div className="empty">No entries in this period.</div>
             ) : list?.ok ? (
-              <div style={{ overflowX: 'auto' }}>
-                <table>
+              <>
+                <div className="data-grid-toolbar">
+                  <span className="sub">
+                    Entries {list.data.entries[list.data.entries.length - 1]!.seq.toLocaleString()}–{list.data.entries[0]!.seq.toLocaleString()}
+                  </span>
+                  <span className="sub">{LEDGER_PAGE_SIZE} per page · newest first</span>
+                </div>
+                <div className="ledger-table-viewport">
+                  <table>
                   <thead>
                     <tr>
                       <th className="num" style={{ paddingLeft: 18 }}>
@@ -196,13 +204,29 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
                       </tr>
                     ))}
                   </tbody>
-                </table>
-                {list.data.next_before_seq ? (
-                  <div style={{ padding: '12px 18px' }}>
-                    <Link href={q({ agent, days: String(days), before: String(list.data.next_before_seq) })}>Older entries →</Link>
-                  </div>
-                ) : null}
-              </div>
+                  </table>
+                </div>
+                <div className="data-grid-collection-footer ledger-pagination">
+                  <span className="sub">{before ? `Older entries before ${before.toLocaleString()}` : 'Latest ledger entries'}</span>
+                  <nav className="pagination" aria-label="Ledger pages">
+                    {before ? (
+                      <Link className="pagination-button" href={q({ agent, days: String(days) })}>
+                        Latest
+                      </Link>
+                    ) : null}
+                    {list.data.next_before_seq ? (
+                      <Link
+                        className="pagination-button"
+                        href={q({ agent, days: String(days), before: String(list.data.next_before_seq) })}
+                      >
+                        Older entries
+                      </Link>
+                    ) : (
+                      <span className="pagination-current">End of ledger</span>
+                    )}
+                  </nav>
+                </div>
+              </>
             ) : null}
           </section>
         </>

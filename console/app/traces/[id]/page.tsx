@@ -1,6 +1,7 @@
 import Link from 'next/link';
+import { buttonVariants } from '@heroui/styles';
 import { parseSkillRef } from '@/lib/shipping';
-import { TraceIcon } from '@/components/Icons';
+import { AlertIcon, ChartIcon, HistoryIcon, TraceIcon } from '@/components/Icons';
 import { notFound } from 'next/navigation';
 import { SecurityBadge, SecurityNotice } from '@/components/Security';
 import { DriftBadge, DriftNotice } from '@/components/Drift';
@@ -21,7 +22,11 @@ import { contextProfile, fmtBytes } from '@/lib/context';
 import { AddToDataset } from '@/app/evals/Forms';
 import { groupLinks, linkSentence } from '@/lib/links';
 import type { StoryLine } from '@/lib/story';
+import { contractEvidence, incidentSummary } from '@/lib/contract';
 import { RunActions } from './RunActions';
+import { IncidentActions } from './IncidentActions';
+import { PageHeader } from '@/components/PageHeader';
+import { BindleBreadcrumbs } from '@/components/DesignSystem';
 
 export default async function TracePage({
   params,
@@ -46,11 +51,19 @@ export default async function TracePage({
   const wf = buildWaterfall(steps);
   const story = buildStory(trace, steps);
   const ctx = contextProfile(steps);
-  const [datasets, linkRes, stop, me] = await Promise.all([settle(api.datasets()), settle(api.traceLinks(id)), settle(api.runStop(id)), settle(api.me())]);
+  const [datasets, linkRes, stop, me, outcomeRes] = await Promise.all([
+    settle(api.datasets()),
+    settle(api.traceLinks(id)),
+    settle(api.runStop(id)),
+    settle(api.me()),
+    settle(api.traceOutcomes(id)),
+  ]);
   const links = linkRes.ok ? linkRes.data.links : [];
   const linkGroups = groupLinks(links);
   const linkLine = linkSentence(links, trace.started_at);
   const lines: StoryLine[] = linkLine ? [{ tone: 'neutral', text: linkLine }, ...story.lines] : story.lines;
+  const contract = contractEvidence(trace, steps);
+  const handoff = incidentSummary(trace, steps, story, links.length);
   const requested = one((await searchParams).step)?.toLowerCase();
   const selectedId =
     isStepId(requested) && steps.some((s) => s.step_id === requested) ? requested : (story.causeId ?? story.firstFailureId ?? defaultStepId(wf.rows));
@@ -66,20 +79,35 @@ export default async function TracePage({
         <div className="story-head">
           <StatusBadge status={trace.status} />
           <h2 id="story-h">{story.headline}</h2>
-          <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+          <span className="story-actions run-action-bar">
             <RunActions
               traceId={id}
               stoppedAt={stop.ok && stop.data.stopped ? stop.data.stopped_at : undefined}
               pollSeconds={stop.ok ? stop.data.poll_seconds : 60}
               canStop={me.ok && me.data.can_manage_keys}
             />
-            <Link href={`/traces/compare?a=${id}`} className="btn btn-sm">
-              Compare with…
+            <Link href={`/traces/compare?a=${id}`} className={`${buttonVariants({ variant: 'secondary', size: 'sm' })} run-action-button`}>
+              <ChartIcon />
+              Compare
             </Link>
             <AddToDataset traceId={id} datasets={datasets.ok ? datasets.data.datasets.map((d) => ({ id: d.id, name: d.name })) : []} />
+            <details className="action-menu">
+              <summary className={`${buttonVariants({ variant: 'outline', size: 'sm' })} run-action-button`}>
+                <AlertIcon />
+                Incident
+              </summary>
+              <div className="action-menu-panel">
+                <IncidentActions traceId={id} agent={trace.agent || 'agent'} summary={handoff} />
+              </div>
+            </details>
           </span>
           {story.firstFailureId && story.firstFailureId !== selectedId ? (
-            <Link href={`/traces/${id}?step=${story.firstFailureId}`} scroll={false} className="btn btn-sm" style={{ marginLeft: 'auto' }}>
+            <Link
+              href={`/traces/${id}?step=${story.firstFailureId}`}
+              scroll={false}
+              className={`${buttonVariants({ variant: 'secondary', size: 'sm' })} run-action-button`}
+            >
+              <AlertIcon />
               Jump to failure
             </Link>
           ) : null}
@@ -143,75 +171,156 @@ export default async function TracePage({
         </div>
       </section>
 
-      {linkGroups.length ? (
-        <section className="panel story" style={{ marginBottom: 16 }} aria-labelledby="links-h">
-          <div className="story-head">
-            <h2 id="links-h">Linked runs</h2>
+      <section className="panel contract-panel" aria-labelledby="contract-heading">
+        <div className="contract-heading">
+          <div>
+            <div className="sub">Agent contract evidence</div>
+            <h2 id="contract-heading">{contract.headline}</h2>
           </div>
-          <ul className="story-lines">
-            {linkGroups.flatMap((g) =>
-              g.links.map((l) => (
-                <li key={`${g.label}-${l.trace_id}`} className="t-neutral">
-                  <span className="dot" aria-hidden="true">
-                    •
-                  </span>
-                  <span>
-                    {g.label}{' '}
-                    <Link href={`/traces/${l.trace_id}`}>
-                      <b>{l.run?.agent || 'a run'}</b>
-                    </Link>
-                    {l.run ? ` · ${formatTime(l.run.started_at)} · ${l.run.status === 'failed' ? 'failed' : `${l.run.steps} steps`}` : ' · not stored (sampled out or past retention)'}
-                    {l.step_name ? ` · via ${l.step_name}` : ''}
-                  </span>
-                </li>
-              )),
-            )}
-          </ul>
+          <span className={`badge contract-${contract.status}`}>
+            {contract.status === 'drift' ? 'Review needed' : contract.status === 'observed' ? 'Checked' : 'Not attached'}
+          </span>
+        </div>
+        <p className="contract-detail">{contract.detail}</p>
+        <div className="contract-grid">
+          <div>
+            <span className="sub">Run outcome</span>
+            <b>{trace.status === 'failed' ? 'Failed' : trace.status === 'ok' ? 'Succeeded' : 'Finished'}</b>
+          </div>
+          <div>
+            <span className="sub">Safety signals</span>
+            <b>{contract.securitySteps ? `${contract.securitySteps} step${contract.securitySteps === 1 ? '' : 's'}` : 'None observed'}</b>
+          </div>
+          <div>
+            <span className="sub">Sensitive data</span>
+            <b>{contract.redactedSteps ? `${contract.redactedSteps} redacted step${contract.redactedSteps === 1 ? '' : 's'}` : 'No redaction signal'}</b>
+          </div>
+          <div>
+            <span className="sub">Reliability</span>
+            <b>{contract.retriedSteps ? `${contract.retriedSteps} retried step${contract.retriedSteps === 1 ? '' : 's'}` : 'No retries'}</b>
+          </div>
+          <div>
+            <span className="sub">Cost evidence</span>
+            <b>{contract.unknownCost ? 'Partial' : 'Complete'}</b>
+          </div>
+          <div>
+            <span className="sub">Proof</span>
+            <b>{links.length ? `${links.length} linked run${links.length === 1 ? '' : 's'}` : 'This run + replay'}</b>
+          </div>
+        </div>
+        <div className="sub contract-footnote">
+          Contract evidence is observational: it reports what this trace proves and never turns an inferred signal into a verdict.
+        </div>
+      </section>
+
+      {outcomeRes?.ok ? (
+        <section className="panel outcome-lineage-panel" aria-labelledby="outcome-lineage-heading">
+          <div className="contract-heading">
+            <div>
+              <div className="sub">Business outcome evidence</div>
+              <h2 id="outcome-lineage-heading">Run → outcome lineage</h2>
+            </div>
+            <span className={`badge ${outcomeRes.data.outcomes.length ? 'badge-ok' : ''}`}>
+              {outcomeRes.data.outcomes.length ? `${outcomeRes.data.outcomes.length} matched` : 'No matched outcome'}
+            </span>
+          </div>
+          {outcomeRes.data.outcomes.length ? (
+            <div className="outcome-lineage-list">
+              {outcomeRes.data.outcomes.map((outcome) => (
+                <div key={`${outcome.name}-${outcome.occurred_at}`} className="outcome-lineage-row">
+                  <span className={outcome.success ? 'metric-good' : 'metric-warn'} aria-hidden="true">{outcome.success ? '✓' : '!'}</span>
+                  <div>
+                    <strong>{outcome.name.replaceAll('_', ' ')}</strong>
+                    <span className="sub">{outcome.success ? 'Business outcome succeeded' : 'Business outcome failed'} · {formatTime(outcome.occurred_at)}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="sub">No payload-bearing outcome is attached to this run. Pending and unmatched events remain visible in Settings → Outcomes until they can be attributed.</p>
+          )}
         </section>
       ) : null}
 
-      {ctx ? (
-        <section className="panel story" style={{ marginBottom: 16 }} aria-labelledby="ctx-h">
-          <div className="story-head">
-            <h2 id="ctx-h">Context and cache</h2>
+      {linkGroups.length ? (
+        <details className="panel evidence-panel" style={{ marginBottom: 16 }}>
+          <summary className="evidence-summary">
+            <span className="evidence-title">Linked runs</span>
+            <span className="sub">
+              {links.length} related run{links.length === 1 ? '' : 's'}
+            </span>
+          </summary>
+          <div className="story evidence-content">
+            <ul className="story-lines">
+              {linkGroups.flatMap((g) =>
+                g.links.map((l) => (
+                  <li key={`${g.label}-${l.trace_id}`} className="t-neutral">
+                    <span className="dot" aria-hidden="true">
+                      •
+                    </span>
+                    <span>
+                      {g.label}{' '}
+                      <Link href={`/traces/${l.trace_id}`}>
+                        <b>{l.run?.agent || 'a run'}</b>
+                      </Link>
+                      {l.run ? ` · ${formatTime(l.run.started_at)} · ${l.run.status === 'failed' ? 'failed' : `${l.run.steps} steps`}` : ' · not stored (sampled out or past retention)'}
+                      {l.step_name ? ` · via ${l.step_name}` : ''}
+                    </span>
+                  </li>
+                )),
+              )}
+            </ul>
           </div>
-          <div className="ctx-stats">
-            <span>
-              LLM calls <b>{formatCount(ctx.calls.length)}</b>
+        </details>
+      ) : null}
+
+      {ctx ? (
+        <details className="panel evidence-panel" style={{ marginBottom: 16 }}>
+          <summary className="evidence-summary">
+            <span className="evidence-title">Context and cache</span>
+            <span className="sub">
+              {formatCount(ctx.calls.length)} LLM calls · {Math.round(ctx.cacheRate * 100)}% cached
             </span>
-            <span>
-              Peak prompt <b>{formatCount(ctx.peak)}</b> tokens
-            </span>
-            <span>
-              Total input <b>{formatCount(ctx.input)}</b>
-            </span>
-            <span>
-              From cache <b>{Math.round(ctx.cacheRate * 100)}%</b>
-            </span>
-            {ctx.bigResults[0] ? (
+          </summary>
+          <div className="story evidence-content">
+            <div className="ctx-stats">
               <span>
-                Largest tool result{' '}
-                <Link href={`/traces/${id}?step=${ctx.bigResults[0].stepId}`} scroll={false}>
-                  <b>{ctx.bigResults[0].name}</b>
-                </Link>{' '}
-                ({fmtBytes(ctx.bigResults[0].bytes)})
+                LLM calls <b>{formatCount(ctx.calls.length)}</b>
               </span>
+              <span>
+                Peak prompt <b>{formatCount(ctx.peak)}</b> tokens
+              </span>
+              <span>
+                Total input <b>{formatCount(ctx.input)}</b>
+              </span>
+              <span>
+                From cache <b>{Math.round(ctx.cacheRate * 100)}%</b>
+              </span>
+              {ctx.bigResults[0] ? (
+                <span>
+                  Largest tool result{' '}
+                  <Link href={`/traces/${id}?step=${ctx.bigResults[0].stepId}`} scroll={false}>
+                    <b>{ctx.bigResults[0].name}</b>
+                  </Link>{' '}
+                  ({fmtBytes(ctx.bigResults[0].bytes)})
+                </span>
+              ) : null}
+            </div>
+            <ContextChart calls={ctx.calls} peak={ctx.peak} traceId={id} />
+            {ctx.hints.length ? (
+              <ul className="story-lines">
+                {ctx.hints.map((h, i) => (
+                  <li key={i} className="t-neutral">
+                    <span className="dot" aria-hidden="true">
+                      •
+                    </span>
+                    <span>{h}</span>
+                  </li>
+                ))}
+              </ul>
             ) : null}
           </div>
-          <ContextChart calls={ctx.calls} peak={ctx.peak} traceId={id} />
-          {ctx.hints.length ? (
-            <ul className="story-lines">
-              {ctx.hints.map((h, i) => (
-                <li key={i} className="t-neutral">
-                  <span className="dot" aria-hidden="true">
-                    •
-                  </span>
-                  <span>{h}</span>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </section>
+        </details>
       ) : null}
 
       {truncated ? (
@@ -298,17 +407,13 @@ export default async function TracePage({
 
 function TraceHead({ id }: { id: string }) {
   return (
-    <div className="page-head">
-      <div>
-        <div className="crumbs">
-          <Link href="/runs">Runs</Link> / Run
-        </div>
-        <h1 className="title"><span className="title-icon" aria-hidden="true"><TraceIcon /></span>Run details</h1>
-        <div className="sub mono" title="Trace ID">
-          {id}
-        </div>
-      </div>
-    </div>
+    <PageHeader
+      icon={<TraceIcon />}
+      eyebrow="Evidence"
+      title="Run details"
+      breadcrumb={<BindleBreadcrumbs items={[{ label: 'Runs', href: '/runs' }, { label: 'Run' }]} />}
+      description={<span className="mono" title="Trace ID">{id}</span>}
+    />
   );
 }
 
@@ -326,8 +431,13 @@ function StepPanel({ step, summary }: { step: StepDetail; summary?: StepSummary 
         </div>
         <h2 style={{ margin: 0, overflowWrap: 'anywhere' }}>{step.name}</h2>
         {step.type === 'llm_call' && step.input ? (
-          <Link href={`/traces/${step.trace_id}/replay?step=${step.step_id}`} className="btn btn-sm" style={{ marginTop: 8 }}>
-            Replay this call
+          <Link
+            href={`/traces/${step.trace_id}/replay?step=${step.step_id}`}
+            className={`${buttonVariants({ variant: 'secondary', size: 'sm' })} run-action-button`}
+            style={{ marginTop: 8 }}
+          >
+            <HistoryIcon />
+            Replay
           </Link>
         ) : null}
       </div>
@@ -406,7 +516,21 @@ function StepPanel({ step, summary }: { step: StepDetail; summary?: StepSummary 
         {step.model || step.cost_usd > 0 ? (
           <>
             <dt>Cost</dt>
-            <dd>{step.cost_known ? formatCost(step.cost_usd) : <span className="sub">Price unknown for this model</span>}</dd>
+            <dd>
+              {step.cost_known ? (
+                <>
+                  {formatCost(step.cost_usd)}
+                  {step.attributes?.['bindle.price_source'] ? (
+                    <div className="sub">
+                      {step.attributes['bindle.price_source'] === 'workspace' ? 'Workspace price' : 'Published price'}
+                      {step.attributes['bindle.price_as_of'] ? ` · as of ${step.attributes['bindle.price_as_of']}` : ''}
+                    </div>
+                  ) : null}
+                </>
+              ) : (
+                <span className="sub">Price unknown for this model</span>
+              )}
+            </dd>
           </>
         ) : null}
         <dt>Step ID</dt>

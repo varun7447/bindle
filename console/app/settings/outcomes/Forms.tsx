@@ -27,22 +27,48 @@ export function SettingsForm({ reversals, pendingHours, canManage }: { reversals
   const [state, action, pending] = useActionState(saveOutcomeSettingsAction, idle);
   return (
     <form action={action} className="stack">
-      <label className="stack" style={{ gap: 4 }}>
-        <span>
-          <b>Reversal outcomes</b>, one per line. A run with one of these counts as wrong, even if every step and eval passed.
-        </span>
-        <textarea name="reversals" rows={4} defaultValue={reversals.join('\n')} placeholder={'ticket_reopened\nrefund_reversed\nescalated_to_human'} disabled={!canManage} />
-      </label>
-      <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-        <span>Keep retrying an event that matches no run for</span>
-        <input name="pending_hours" type="number" min={1} max={168} defaultValue={pendingHours} style={{ width: 80 }} disabled={!canManage} />
-        <span>hours (up to 7 days).</span>
-      </label>
-      {canManage ? (
+      <div className="outcome-editor">
+        <label className="outcome-field">
+          <span className="field-label">Outcome names</span>
+          <span className="sub">One per line. These outcomes mark a run as reversed even when its steps and evals passed.</span>
+          <textarea
+            name="reversals"
+            rows={4}
+            className="outcome-textarea"
+            defaultValue={reversals.join('\n')}
+            placeholder={'ticket_reopened\nrefund_reversed\nescalated_to_human'}
+            disabled={!canManage}
+            aria-describedby="outcome-examples"
+          />
+          <span id="outcome-examples" className="field-hint">
+            Examples: <code>ticket_reopened</code> <code>refund_reversed</code> <code>escalated_to_human</code>
+          </span>
+        </label>
+        <aside className="outcome-callout" aria-label="How reversal outcomes work">
+          <span className="outcome-callout-icon" aria-hidden="true">↗</span>
+          <div>
+            <strong>Business truth wins</strong>
+            <p className="sub">Late events can change the outcome grade after the run has finished.</p>
+          </div>
+        </aside>
+      </div>
+      <div className="outcome-retry">
         <div>
+          <span className="field-label">Unmatched event window</span>
+          <span className="sub">Keep retrying events that have not found a matching run. Maximum 7 days.</span>
+        </div>
+        <label className="unit-input">
+          <span className="sr-only">Retry window in hours</span>
+          <input name="pending_hours" type="number" min={1} max={168} defaultValue={pendingHours} disabled={!canManage} />
+          <span>hours</span>
+        </label>
+      </div>
+      {canManage ? (
+        <div className="form-actions">
           <button type="submit" className="btn btn-primary" disabled={pending}>
             {pending ? 'Saving…' : 'Save'}
           </button>
+          <span className="sub">Changes apply to new and already matched outcome evidence.</span>
         </div>
       ) : null}
       <Status state={state} />

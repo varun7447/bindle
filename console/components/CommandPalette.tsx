@@ -3,9 +3,39 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { paletteCommands, type Command } from '@/lib/commands';
-import { BellIcon, GearIcon, HomeIcon, KeyIcon, PlugIcon, RunsIcon, SlidersIcon, TraceIcon } from './Icons';
+import {
+  BellIcon,
+  BotIcon,
+  CheckCircleIcon,
+  ChatIcon,
+  GearIcon,
+  HomeIcon,
+  KeyIcon,
+  LayersIcon,
+  PlugIcon,
+  ReviewIcon,
+  RunsIcon,
+  SearchIcon,
+  SlidersIcon,
+  TraceIcon,
+} from './Icons';
 
-const ICONS = { home: HomeIcon, runs: RunsIcon, alerts: BellIcon, settings: GearIcon, connect: PlugIcon, keys: KeyIcon, sdk: SlidersIcon, trace: TraceIcon };
+const ICONS = {
+  home: HomeIcon,
+  runs: RunsIcon,
+  agents: BotIcon,
+  evals: CheckCircleIcon,
+  review: ReviewIcon,
+  sessions: ChatIcon,
+  search: SearchIcon,
+  alerts: BellIcon,
+  settings: GearIcon,
+  connect: PlugIcon,
+  keys: KeyIcon,
+  sdk: SlidersIcon,
+  trace: TraceIcon,
+  evidence: LayersIcon,
+};
 
 /** Ctrl/⌘+K: jump to a page, a trace ID, or filtered runs. */
 export function CommandPalette({ onClose }: { onClose: () => void }) {

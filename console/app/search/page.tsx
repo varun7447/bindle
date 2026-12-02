@@ -8,6 +8,8 @@ import { requireSession } from '@/lib/auth';
 import { formatRelative, formatTime } from '@/lib/format';
 import { WINDOWS, asWindow, one } from '@/lib/ids';
 import { segments } from '@/lib/search';
+import { PageHeader } from '@/components/PageHeader';
+import { EmptyState } from '@/components/DesignSystem';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,18 +27,18 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <div className="page-head">
-        <div>
-          <h1 className="title">
-            <span className="title-icon" aria-hidden="true">
-              <SearchIcon />
-            </span>
-            Search
-          </h1>
-          <div className="sub">Find runs by what was said, what a tool returned, or the error. Redacted values stay redacted.</div>
-        </div>
-        <RunsTabs current="/search" />
-      </div>
+      <PageHeader
+        icon={<SearchIcon />}
+        eyebrow="Operations"
+        title="Search"
+        description={
+          <>
+            Find runs by what was said, what a tool returned, or the error. Redacted values stay redacted.{' '}
+            <Link href="/assistant">Ask evidence →</Link>
+          </>
+        }
+        meta={<RunsTabs current="/search" />}
+      />
       <form className="filters" method="get" action="/search" role="search">
         <input name="q" defaultValue={q} placeholder='e.g. chargeback, "order not found", timeout -retry' aria-label="Search" style={{ width: 380 }} maxLength={200} autoFocus />
         <select name="range" defaultValue={window} aria-label="Time range">
@@ -55,17 +57,19 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         </button>
       </form>
       {!q ? (
-        <section className="panel">
-          <div className="empty">
-            Search prompts, answers, tool results and errors across runs. Use quotes for a phrase and <code>-word</code> to exclude.
-          </div>
-        </section>
+        <EmptyState
+          icon={<SearchIcon />}
+          title="Search your runs"
+          description={<>Search prompts, answers, tool results and errors across runs. Use quotes for a phrase and <code>-word</code> to exclude.</>}
+        />
       ) : !res!.ok ? (
         <ApiErrorPanel error={res!.error} />
       ) : res!.data.hits.length === 0 ? (
-        <section className="panel">
-          <div className="empty">No runs match “{q}” in the {window === '24h' ? 'last 24 hours' : `last ${window}`}.</div>
-        </section>
+        <EmptyState
+          icon={<SearchIcon />}
+          title="No matching runs"
+          description={`No runs match “${q}” in the ${window === '24h' ? 'last 24 hours' : `last ${window}`}.`}
+        />
       ) : (
         <section className="panel panel-flush">
           <div className="section-title">
