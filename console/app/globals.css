@@ -2189,7 +2189,11 @@ tr.cmp-changed td { background: var(--warning-bg); }
  * content width, header scale, surface radius, and action geometry.
  */
 .main > .app-page-head,
-.main > .settings-page-head {
+.main > .settings-page-head,
+.main > .agent-view-nav,
+.main > .agent-scope,
+.main > .runs-filter-card,
+.main > .heroui-operations-card {
   width: min(100%, calc(var(--spacing) * 440));
   margin-inline: auto;
 }
