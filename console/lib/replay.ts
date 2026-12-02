@@ -46,6 +46,9 @@ export interface ReplayMatrixResponse {
     distinct_outputs: number;
   };
   policy_impact: 'unknown';
+  tool_coverage: 'not_requested' | 'complete' | 'partial' | 'unavailable';
+  tool_calls_used: number;
+  tool_incomplete: string[];
 }
 
 const ROLES = new Set(['system', 'user', 'assistant', 'tool']);

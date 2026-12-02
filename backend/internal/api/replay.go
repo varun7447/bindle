@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/bindle-ai/bindle/backend/internal/cassette"
 	"github.com/bindle-ai/bindle/backend/internal/ratelimit"
 	"github.com/bindle-ai/bindle/backend/internal/replay"
 	"github.com/bindle-ai/bindle/backend/internal/sdkconfig"
@@ -121,7 +122,8 @@ func (s *Server) replayMatrix(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Variants []struct {
+		UseRecordedTools bool `json:"use_recorded_tools"`
+		Variants         []struct {
 			ID          string           `json:"id"`
 			Label       string           `json:"label"`
 			Provider    string           `json:"provider"`
@@ -164,6 +166,46 @@ func (s *Server) replayMatrix(w http.ResponseWriter, r *http.Request) {
 	if orig.Type != "llm_call" {
 		badRequest(w, "only LLM steps can be replayed")
 		return
+	}
+	toolCoverage := "not_requested"
+	toolCallsUsed := 0
+	var incomplete []string
+	if body.UseRecordedTools {
+		recorded, cassetteErr := cassette.BuildBeforeStep(r.Context(), s.Store, tenant, traceID, stepID, s.MaxSteps)
+		if cassetteErr != nil {
+			s.storeError(w, r, cassetteErr)
+			return
+		}
+		if recorded == nil {
+			writeError(w, http.StatusNotFound, "not_found", "recorded tool context is unavailable")
+			return
+		}
+		toolCoverage = "complete"
+		if len(recorded.Incomplete) > 0 {
+			toolCoverage = "partial"
+			incomplete = append(incomplete, recorded.Incomplete...)
+		}
+		toolCallsUsed = len(recorded.ToolCalls)
+		toolMessages := make([]replay.Message, 0, len(recorded.ToolCalls))
+		for _, call := range recorded.ToolCalls {
+			text := "Recorded result"
+			if call.Tool != "" {
+				text += " from " + call.Tool
+			}
+			if call.Status != "" {
+				text += " (" + call.Status + ")"
+			}
+			if call.Result != "" {
+				text += ":\n" + call.Result
+			}
+			if call.Error != "" {
+				text += "\nError: " + call.Error
+			}
+			toolMessages = append(toolMessages, replay.Message{Role: "tool", Content: text})
+		}
+		for i := range variants {
+			variants[i].Messages = append(append([]replay.Message(nil), variants[i].Messages...), toolMessages...)
+		}
 	}
 	results, err := s.Replay.RunMatrix(r.Context(), variants)
 	if err != nil {
@@ -210,7 +252,10 @@ func (s *Server) replayMatrix(w http.ResponseWriter, r *http.Request) {
 			"changed_variants": changedVariants,
 			"distinct_outputs": len(outputs),
 		},
-		"policy_impact": "unknown",
+		"policy_impact":   "unknown",
+		"tool_coverage":   toolCoverage,
+		"tool_calls_used": toolCallsUsed,
+		"tool_incomplete": incomplete,
 	})
 }
 

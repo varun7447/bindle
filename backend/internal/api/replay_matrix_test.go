@@ -27,7 +27,10 @@ func TestReplayMatrixIsBoundedAndDoesNotPersistKeys(t *testing.T) {
 		Store: &fakeStore{step: &query.StepDetail{
 			StepSummary: query.StepSummary{StepID: stepID, Type: "llm_call", Model: "gpt-original"},
 			Output:      "gpt-original answer",
-		}},
+		}, trace: &query.Trace{Steps: []query.StepSummary{
+			{StepID: strings.Repeat("2", 16), Type: "tool_call", ToolName: "lookup_order", Status: "success"},
+			{StepID: stepID, Type: "llm_call"},
+		}}},
 		Replay:        &replay.Runner{Providers: map[string]replay.Provider{"openai": matrixAPIProvider{}}},
 		Prices:        cost.New(map[string]cost.Price{"gpt-one": {InputPerMTok: 1, OutputPerMTok: 1}}),
 		ReplayLimiter: ratelimit.New(100, 4),
@@ -59,6 +62,17 @@ func TestReplayMatrixIsBoundedAndDoesNotPersistKeys(t *testing.T) {
 	summary := out["behavioral_summary"].(map[string]any)
 	if summary["changed_variants"] != float64(2) || summary["distinct_outputs"] != float64(2) {
 		t.Fatalf("behavioral summary = %#v", summary)
+	}
+
+	w, out = send(t, srv.Handler(), http.MethodPost, "/api/traces/"+traceID+"/steps/"+stepID+"/replay-matrix", "tok-a", `{"use_recorded_tools":true,"variants":[
+		{"id":"one","label":"Candidate one","provider":"openai","model":"gpt-one","api_key":"secret-one-123","messages":[{"role":"user","content":"hello"}]},
+		{"id":"two","label":"Candidate two","provider":"openai","model":"gpt-two","api_key":"secret-two-456","messages":[{"role":"user","content":"hello"}]}
+	]}`)
+	if w.Code != http.StatusOK {
+		t.Fatalf("cassette matrix status = %d, body = %#v", w.Code, out)
+	}
+	if out["tool_coverage"] != "complete" || out["tool_calls_used"] != float64(1) {
+		t.Fatalf("tool context = %#v", out)
 	}
 
 	w, _ = send(t, srv.Handler(), http.MethodPost, "/api/traces/"+traceID+"/steps/"+stepID+"/replay-matrix", "tok-a", `{"variants":[{"id":"one","provider":"openai","model":"gpt-one","api_key":"secret-one-123","messages":[{"role":"user","content":"hello"}]}]}`)

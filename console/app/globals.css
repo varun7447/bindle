@@ -2247,6 +2247,17 @@ h2.h-icon svg { color: var(--muted); width: 15px; height: 15px; flex: none; }
 .replay-matrix-fields label { flex: 1 1 160px; }
 .replay-matrix-actions { margin: 0; align-items: center; }
 .replay-matrix-actions .button:last-child { margin-left: auto; }
+.replay-matrix-cassette {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing);
+  padding: var(--spacing);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.replay-matrix-cassette input { flex: 0 0 auto; margin-top: 0.2rem; }
+.replay-matrix-cassette > span { display: grid; gap: 0.25rem; }
 .replay-matrix-result-summary {
   display: flex;
   flex-wrap: wrap;

@@ -156,6 +156,13 @@ function ReplayMatrixForm({ traceId, stepId, messages, provider, model }: { trac
         <input type="hidden" name="step_id" value={stepId} />
         <input type="hidden" name="messages" value={JSON.stringify(messages)} />
         <input type="hidden" name="variants" value={JSON.stringify(variants)} />
+        <label className="replay-matrix-cassette">
+          <input type="checkbox" name="use_recorded_tools" />
+          <span>
+            <strong>Use recorded tool results</strong>
+            <span className="sub">Opt in to redacted tool results captured before this step. Partial recordings are reported.</span>
+          </span>
+        </label>
         <div className="replay-matrix-grid">
           {variants.map((variant, index) => (
             <div className="replay-matrix-variant" key={variant.id}>
@@ -224,6 +231,8 @@ function MatrixComparison({ res }: { res: ReplayMatrixResponse }) {
         <strong>{res.results.filter((item) => item.result).length} variants completed</strong>
         <span className="sub">
           {res.behavioral_summary.distinct_outputs} distinct outputs · {res.behavioral_summary.changed_variants} changed from the original · policy impact unknown
+          {' · '}
+          {res.tool_coverage === 'not_requested' ? 'no recorded tools' : `${res.tool_calls_used} recorded tools (${res.tool_coverage})`}
         </span>
       </div>
       <div className="replay-matrix-results">

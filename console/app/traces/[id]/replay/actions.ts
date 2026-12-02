@@ -82,7 +82,10 @@ export async function replayMatrixAction(_: ReplayMatrixState, form: FormData): 
       messages: matrixMessages(messages, String(variant.prompt ?? '')),
       max_tokens: 0,
     })) as Parameters<typeof api.replayMatrix>[2]['variants'];
-    const res = await api.replayMatrix(traceId, stepId, { variants });
+    const res = await api.replayMatrix(traceId, stepId, {
+      variants,
+      use_recorded_tools: form.get('use_recorded_tools') === 'on',
+    });
     return { kind: 'done', res };
   } catch (e) {
     if (e instanceof SyntaxError) return { kind: 'error', message: 'Reload the page and try again.' };

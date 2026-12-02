@@ -225,7 +225,7 @@ export const api = {
     if (!isTraceId(traceId) || !isStepId(stepId)) throw new ApiError(400, 'bad_request', 'Invalid step ID');
     return post<ReplayResponse>(`/api/traces/${traceId}/steps/${stepId}/replay`, body);
   },
-  replayMatrix: async (traceId: string, stepId: string, body: { variants: ReplayMatrixVariant[] }) => {
+  replayMatrix: async (traceId: string, stepId: string, body: { variants: ReplayMatrixVariant[]; use_recorded_tools?: boolean }) => {
     if (!isTraceId(traceId) || !isStepId(stepId)) throw new ApiError(400, 'bad_request', 'Invalid step ID');
     return post<ReplayMatrixResponse>(`/api/traces/${traceId}/steps/${stepId}/replay-matrix`, body);
   },
