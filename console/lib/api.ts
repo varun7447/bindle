@@ -39,7 +39,7 @@ import { isStepId, isTraceId } from './ids';
 import type { SDKConfig } from './sdksettings';
 import type { AlertChannel, AlertEvent, AlertRule, ChannelKind, RuleKind } from './alerting';
 import type { LedgerEntry, LedgerResult } from './ledger';
-import type { EvidenceMap } from './evidence-map';
+import type { EvidenceMap, ProofDiff } from './evidence-map';
 import type { DataPlane, DataPlaneHealth, DataPlaneProfile } from './dataplanes';
 
 export class ApiError extends Error {
@@ -123,6 +123,7 @@ const RULE_ID = /^ar_[0-9a-f]{20}$/;
 const SCORER_ID = /^sc_[0-9a-f]{20}$/;
 const DATASET_ID = /^ds_[0-9a-f]{20}$/;
 const EXPERIMENT_ID = /^ex_[0-9a-f]{20}$/;
+const PROOF_ID = /^proof_[0-9a-f]{20}$/;
 const CHANNEL_ID = /^ch_[0-9a-f]{20}$/;
 const CHANNEL_TEST_ID = /^ct_[0-9a-f]{20}$/;
 const INCIDENT_ID = /^in_[0-9a-f]{20}$/;
@@ -247,6 +248,11 @@ export const api = {
   evaluatorCalibration: async (id: string) => get<{ dataset_id: string; calibration: EvaluatorCalibration }>(`/api/datasets/${checked(id, DATASET_ID, 'dataset')}/evaluator-calibration`),
   evidenceMap: async (datasetId: string, filters: { agent?: string; version?: string; experiment?: string; revision?: string } = {}) =>
     get<EvidenceMap>('/api/evidence-map', { dataset_id: checked(datasetId, DATASET_ID, 'dataset'), ...filters }),
+  proofDiff: async (left: string, right: string) =>
+    get<ProofDiff>('/api/proofs/diff', {
+      left: checked(left, PROOF_ID, 'proof'),
+      right: checked(right, PROOF_ID, 'proof'),
+    }),
   experiments: async (datasetId: string) => get<{ experiments: Experiment[] }>('/api/experiments', { dataset_id: checked(datasetId, DATASET_ID, 'dataset') }),
   createExperiment: (body: {
     dataset_id: string;

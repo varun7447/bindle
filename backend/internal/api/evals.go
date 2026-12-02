@@ -130,6 +130,7 @@ func (s *Server) evalRoutes(api *http.ServeMux) {
 	api.HandleFunc("POST /api/experiments/{id}/proof", s.createExperimentProof)
 	api.HandleFunc("GET /api/experiments/{id}/attestation", s.getExperimentAttestation)
 	api.HandleFunc("POST /api/experiments/{id}/attestation", s.putExperimentAttestation)
+	api.HandleFunc("GET /api/proofs/diff", s.diffStoredProofs)
 	api.HandleFunc("GET /api/proofs/{id}", s.getStoredProof)
 	api.HandleFunc("POST /api/experiments/{id}/approval", s.approveExperiment)
 	api.HandleFunc("GET /api/agents/checks", s.agentChecks)
@@ -980,6 +981,46 @@ func (s *Server) getStoredProof(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) diffStoredProofs(w http.ResponseWriter, r *http.Request) {
+	if s.Proofs == nil {
+		writeError(w, http.StatusServiceUnavailable, "unavailable", "proof storage is not configured")
+		return
+	}
+	leftID, rightID := r.URL.Query().Get("left"), r.URL.Query().Get("right")
+	if !proofIDRe.MatchString(leftID) || !proofIDRe.MatchString(rightID) || leftID == rightID {
+		badRequest(w, "left and right must be two different proof IDs")
+		return
+	}
+	left, err := s.Proofs.GetProof(r.Context(), tenantFrom(r.Context()), leftID)
+	if errors.Is(err, control.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "not_found", "left proof not found")
+		return
+	}
+	if err != nil {
+		s.storeError(w, r, err)
+		return
+	}
+	right, err := s.Proofs.GetProof(r.Context(), tenantFrom(r.Context()), rightID)
+	if errors.Is(err, control.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "not_found", "right proof not found")
+		return
+	}
+	if err != nil {
+		s.storeError(w, r, err)
+		return
+	}
+	var leftPack, rightPack proof.Pack
+	if err := json.Unmarshal(left.Pack, &leftPack); err != nil {
+		s.storeError(w, r, fmt.Errorf("decode left proof: %w", err))
+		return
+	}
+	if err := json.Unmarshal(right.Pack, &rightPack); err != nil {
+		s.storeError(w, r, fmt.Errorf("decode right proof: %w", err))
+		return
+	}
+	writeJSON(w, http.StatusOK, proof.Diff(leftPack, rightPack))
 }
 
 func (s *Server) getExperimentAttestation(w http.ResponseWriter, r *http.Request) {

@@ -40,3 +40,11 @@ export interface EvidenceMap {
   nodes: EvidenceMapNode[];
   edges: EvidenceMapEdge[];
 }
+
+export interface ProofDiff {
+  left_proof_id: string;
+  right_proof_id: string;
+  evidence_changed: boolean;
+  changes: { field: string; kind: 'changed' | 'added' | 'removed' }[];
+  missing_evidence: string[];
+}

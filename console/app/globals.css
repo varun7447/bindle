@@ -2507,6 +2507,42 @@ tr.cmp-changed td { background: var(--warning-bg); }
   display: grid;
   gap: calc(var(--spacing) * .75);
 }
+.proof-diff-panel {
+  display: grid;
+  gap: calc(var(--spacing) * 3);
+}
+.proof-diff-form {
+  display: flex;
+  align-items: end;
+  gap: calc(var(--spacing) * 2);
+  flex-wrap: wrap;
+}
+.proof-diff-form label {
+  display: grid;
+  gap: calc(var(--spacing) * 1);
+  min-width: min(100%, 320px);
+}
+.proof-diff-form input {
+  min-height: calc(var(--spacing) * 9);
+  padding: 0 calc(var(--spacing) * 2.5);
+  border: 1px solid var(--control-border);
+  border-radius: var(--field-radius);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+.proof-diff-result {
+  display: grid;
+  gap: calc(var(--spacing) * 1.5);
+  padding: calc(var(--spacing) * 3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.proof-diff-result ul {
+  margin: 0;
+  padding-left: calc(var(--spacing) * 4);
+}
 .problem-candidate-summary {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

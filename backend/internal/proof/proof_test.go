@@ -151,6 +151,18 @@ func TestPolicyRequiresProcessEvidence(t *testing.T) {
 	}
 }
 
+func TestDiffReportsChangedEvidenceWithoutPayload(t *testing.T) {
+	left := Pack{ProofID: "proof_00000000000000000001", EvidenceSHA256: "left", Completeness: "partial", MissingEvidence: []string{"approval"}}
+	right := Pack{ProofID: "proof_00000000000000000002", EvidenceSHA256: "right", Completeness: "complete", MissingEvidence: []string{"outcome"}}
+	diff := Diff(left, right)
+	if !diff.EvidenceChanged || len(diff.Changes) != 3 {
+		t.Fatalf("diff = %+v", diff)
+	}
+	if len(diff.MissingEvidence) != 2 || diff.MissingEvidence[0] != "approval" || diff.MissingEvidence[1] != "outcome" {
+		t.Fatalf("missing = %v", diff.MissingEvidence)
+	}
+}
+
 func TestPolicyAcceptsPassingSafetyAndRecoveryResults(t *testing.T) {
 	in := sampleInputs()
 	in.EvaluatorResults = []control.EvaluatorResultRecord{

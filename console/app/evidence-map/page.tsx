@@ -50,6 +50,7 @@ export default async function EvidenceMapPage({ searchParams }: { searchParams: 
   const version = typeof sp.version === 'string' ? sp.version : '';
   const experiment = typeof sp.experiment === 'string' ? sp.experiment : '';
   const revision = typeof sp.revision === 'string' ? sp.revision : '';
+  const compareProof = typeof sp.compare_proof === 'string' ? sp.compare_proof : '';
   const hasFilters = Boolean(agent || version || experiment || revision);
   const filterCount = [agent, version, experiment, revision].filter(Boolean).length;
   const datasets = await settle(api.datasets());
@@ -59,6 +60,9 @@ export default async function EvidenceMapPage({ searchParams }: { searchParams: 
       : datasets.data.datasets[0]
     : undefined;
   const map = selected ? await settle(api.evidenceMap(selected.id, { agent, version, experiment, revision })) : undefined;
+  const diff = map?.ok && compareProof && map.data.proof && map.data.proof.id !== compareProof
+    ? await settle(api.proofDiff(map.data.proof.id, compareProof))
+    : undefined;
 
   return (
     <>
@@ -213,6 +217,46 @@ export default async function EvidenceMapPage({ searchParams }: { searchParams: 
                       </ul>
                     </div>
                   ) : <p className="evidence-proof-complete">All required evidence is present for this proof.</p>}
+                </section>
+              ) : null}
+
+              {map.data.proof ? (
+                <section className="panel proof-diff-panel" aria-labelledby="proof-diff-heading">
+                  <div className="section-title">
+                    <div>
+                      <h2 id="proof-diff-heading">Compare Proof Packs</h2>
+                      <p className="sub">Compare immutable evidence metadata without exposing stored payloads.</p>
+                    </div>
+                  </div>
+                  <form method="get" className="proof-diff-form">
+                    <input type="hidden" name="dataset" value={selected?.id ?? ''} />
+                    {agent ? <input type="hidden" name="agent" value={agent} /> : null}
+                    {version ? <input type="hidden" name="version" value={version} /> : null}
+                    {experiment ? <input type="hidden" name="experiment" value={experiment} /> : null}
+                    {revision ? <input type="hidden" name="revision" value={revision} /> : null}
+                    <label>
+                      <span className="sub">Other Proof ID</span>
+                      <input name="compare_proof" defaultValue={compareProof} placeholder="proof_…" pattern="proof_[0-9a-f]{20}" />
+                    </label>
+                    <Button type="submit" variant="secondary" size="sm">Compare</Button>
+                  </form>
+                  {diff && !diff.ok ? <ApiErrorPanel error={diff.error} /> : null}
+                  {diff?.ok ? (
+                    <div className="proof-diff-result" role="status">
+                      <strong>{diff.data.evidence_changed ? 'Evidence changed' : 'Evidence hashes match'}</strong>
+                      <span className="sub">
+                        {diff.data.changes.length
+                          ? `${diff.data.changes.length} section${diff.data.changes.length === 1 ? '' : 's'} changed.`
+                          : 'No recorded sections changed.'}
+                      </span>
+                      {diff.data.changes.length ? (
+                        <ul>
+                          {diff.data.changes.map((change) => <li key={change.field}>{change.field} · {change.kind}</li>)}
+                        </ul>
+                      ) : null}
+                      {diff.data.missing_evidence.length ? <span className="sub">Evidence mentioned by either pack: {diff.data.missing_evidence.join(', ')}.</span> : null}
+                    </div>
+                  ) : null}
                 </section>
               ) : null}
 
