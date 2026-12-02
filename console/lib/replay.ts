@@ -14,6 +14,36 @@ export interface ReplayResponse {
   original: { model: string; output: string; input_tokens: number; output_tokens: number; cached_tokens: number; cost_usd: number; cost_known: boolean; duration_ms: number };
 }
 
+export interface ReplayMatrixVariant {
+  id: string;
+  label?: string;
+  provider: 'anthropic' | 'openai';
+  model: string;
+  api_key: string;
+  messages: ReplayMessage[];
+  max_tokens: number;
+}
+
+export interface ReplayMatrixResponse {
+  results: {
+    id: string;
+    label?: string;
+    result?: ReplayResponse['result'];
+    error?: string;
+    cost_usd: number;
+    cost_known: boolean;
+    output_changed?: boolean;
+  }[];
+  original: {
+    model: string;
+    output: string;
+    cost_usd: number;
+    cost_known: boolean;
+    duration_ms: number;
+  };
+  policy_impact: 'unknown';
+}
+
 const ROLES = new Set(['system', 'user', 'assistant', 'tool']);
 
 function flatten(m: Message): string {

@@ -162,6 +162,7 @@ func (s *Server) Handler() http.Handler {
 	s.learningRoutes(api)
 	s.shipRoutes(api)
 	api.HandleFunc("POST /api/traces/{id}/steps/{step}/replay", s.replayStep)
+	api.HandleFunc("POST /api/traces/{id}/steps/{step}/replay-matrix", s.replayMatrix)
 	api.HandleFunc("GET /api/traces/{id}/stop", s.getRunStop)
 	api.HandleFunc("POST /api/traces/{id}/stop", s.stopRun)
 	api.HandleFunc("GET /api/traces/{id}/cassette", s.getCassette)

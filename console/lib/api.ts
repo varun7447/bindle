@@ -16,7 +16,7 @@ import type { GradingResponse, MatchedOutcomeSignal, OutcomeEndpoint, OutcomeEve
 import type { AgentLimit, LimitsResponse } from './limits';
 import type { AWSPrice, ModelUsage, PriceOverride, PricesResponse } from './prices';
 import type { ToolHealth, VersionStats, VersionToolUsage } from './agents';
-import type { ReplayMessage, ReplayResponse } from './replay';
+import type { ReplayMatrixResponse, ReplayMatrixVariant, ReplayMessage, ReplayResponse } from './replay';
 import type { AgentChecks, Dataset, DatasetItem, EpisodePack, EvalRun, EvaluatorCalibration, Experiment, ExperimentApproval, ReviewQueueItem, ReviewStats, Scorer, StoredReleaseAttestation } from './evals';
 import { type Economics, type ProblemSource, type SuggestionsResponse, problemParams } from './outcomes';
 import type { Session, SessionDetail } from './sessions';
@@ -224,6 +224,10 @@ export const api = {
   replay: async (traceId: string, stepId: string, body: { provider: string; model: string; api_key: string; messages: ReplayMessage[]; max_tokens: number }) => {
     if (!isTraceId(traceId) || !isStepId(stepId)) throw new ApiError(400, 'bad_request', 'Invalid step ID');
     return post<ReplayResponse>(`/api/traces/${traceId}/steps/${stepId}/replay`, body);
+  },
+  replayMatrix: async (traceId: string, stepId: string, body: { variants: ReplayMatrixVariant[] }) => {
+    if (!isTraceId(traceId) || !isStepId(stepId)) throw new ApiError(400, 'bad_request', 'Invalid step ID');
+    return post<ReplayMatrixResponse>(`/api/traces/${traceId}/steps/${stepId}/replay-matrix`, body);
   },
   scorers: () => get<{ scorers: Scorer[] }>('/api/scorers'),
   createScorer: (s: Omit<Scorer, 'id' | 'created_at'>) => post<Scorer>('/api/scorers', s),

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strings"
@@ -11,7 +12,10 @@ import (
 	"github.com/bindle-ai/bindle/backend/internal/sdkconfig"
 )
 
-const maxReplayBodyBytes = 512 << 10
+const (
+	maxReplayBodyBytes       = 512 << 10
+	maxReplayMatrixBodyBytes = 1 << 20
+)
 
 var (
 	defaultReplayLimiter     *ratelimit.Limiter
@@ -99,6 +103,103 @@ func (s *Server) replayStep(w http.ResponseWriter, r *http.Request) {
 			"model": orig.Model, "output": orig.Output, "input_tokens": orig.InputTokens, "output_tokens": orig.OutputTokens,
 			"cached_tokens": orig.CachedTokens, "cost_usd": orig.CostUSD, "cost_known": orig.CostKnown, "duration_ms": orig.DurationMs,
 		},
+	})
+}
+
+// replayMatrix runs a bounded set of counterfactuals against the same
+// captured LLM step. Each variant supplies its own model and one-request key.
+// Nothing is stored, and a failed variant does not discard successful peers.
+func (s *Server) replayMatrix(w http.ResponseWriter, r *http.Request) {
+	if s.Replay == nil {
+		writeError(w, http.StatusServiceUnavailable, "unavailable", "replay is not configured")
+		return
+	}
+	traceID, stepID := strings.ToLower(r.PathValue("id")), strings.ToLower(r.PathValue("step"))
+	if !traceIDRe.MatchString(traceID) || !stepIDRe.MatchString(stepID) {
+		badRequest(w, "invalid trace or step ID")
+		return
+	}
+	var body struct {
+		Variants []struct {
+			ID          string           `json:"id"`
+			Label       string           `json:"label"`
+			Provider    string           `json:"provider"`
+			Model       string           `json:"model"`
+			APIKey      string           `json:"api_key"`
+			Messages    []replay.Message `json:"messages"`
+			MaxTokens   int              `json:"max_tokens"`
+			Temperature *float64         `json:"temperature"`
+		} `json:"variants"`
+	}
+	if !decodeBodyLimit(w, r, &body, maxReplayMatrixBodyBytes) {
+		return
+	}
+	variants := make([]replay.MatrixVariant, 0, len(body.Variants))
+	for _, variant := range body.Variants {
+		variants = append(variants, replay.MatrixVariant{
+			ID: variant.ID, Label: variant.Label, Provider: variant.Provider, Model: variant.Model,
+			APIKey: variant.APIKey, Messages: variant.Messages, MaxTokens: variant.MaxTokens, Temperature: variant.Temperature,
+		})
+	}
+	if err := replay.ValidateMatrix(variants); err != nil {
+		badRequest(w, err.Error())
+		return
+	}
+	tenant := tenantFrom(r.Context())
+	if !s.replayLimiter().Allow(tenant, len(variants)) {
+		w.Header().Set("Retry-After", "30")
+		writeError(w, http.StatusTooManyRequests, "rate_limited", "too many replays; try again in a minute")
+		return
+	}
+	orig, err := s.Store.GetStep(r.Context(), tenant, traceID, stepID)
+	if err != nil {
+		s.storeError(w, r, err)
+		return
+	}
+	if orig == nil {
+		writeError(w, http.StatusNotFound, "not_found", "step not found")
+		return
+	}
+	if orig.Type != "llm_call" {
+		badRequest(w, "only LLM steps can be replayed")
+		return
+	}
+	results, err := s.Replay.RunMatrix(r.Context(), variants)
+	if err != nil {
+		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			writeError(w, http.StatusGatewayTimeout, "provider_error", "the replay matrix timed out")
+			return
+		}
+		s.logger().Warn("replay matrix failed", "tenant", tenant)
+		writeError(w, http.StatusBadGateway, "provider_error", "the replay matrix could not be completed")
+		return
+	}
+	type matrixResult struct {
+		ID            string         `json:"id"`
+		Label         string         `json:"label,omitempty"`
+		Result        *replay.Result `json:"result,omitempty"`
+		Error         string         `json:"error,omitempty"`
+		CostUSD       float64        `json:"cost_usd"`
+		CostKnown     bool           `json:"cost_known"`
+		OutputChanged *bool          `json:"output_changed,omitempty"`
+	}
+	out := make([]matrixResult, 0, len(results))
+	for i, item := range results {
+		row := matrixResult{ID: item.ID, Label: item.Label, Result: item.Result, Error: item.Error}
+		if item.Result != nil {
+			row.CostUSD, row.CostKnown = s.replayCost(r, variants[i].Provider, *item.Result)
+			changed := item.Result.Output != orig.Output
+			row.OutputChanged = &changed
+		}
+		out = append(out, row)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"results": out,
+		"original": map[string]any{
+			"model": orig.Model, "output": orig.Output, "cost_usd": orig.CostUSD,
+			"cost_known": orig.CostKnown, "duration_ms": orig.DurationMs,
+		},
+		"policy_impact": "unknown",
 	})
 }
 
