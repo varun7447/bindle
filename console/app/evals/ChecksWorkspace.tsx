@@ -1,12 +1,12 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Button, Input } from '@heroui/react';
+import { Button, Card, Input } from '@heroui/react';
 import type { Scorer } from '@/lib/evals';
 import { describeScorer } from '@/lib/evals';
 import { TanStackDataTable } from '@/components/TanStackDataTable';
 import { RouteButton } from '@/components/RouteButton';
-import { CheckButtons, EditCheckDialog, NewCheckDialog } from './Forms';
+import { CheckButtons, EditCheckForm, NewCheckDialog } from './Forms';
 
 export function ChecksHeaderActions({ agents, canEdit }: { agents: string[]; canEdit: boolean }) {
   const [creating, setCreating] = useState(false);
@@ -144,7 +144,21 @@ export function ChecksWorkspace({ scorers, agents, canEdit }: { scorers: Scorer[
         )}
       </section>
 
-      {selected && canEdit ? <EditCheckDialog scorer={selected} agents={agents} onClose={() => setSelectedId('')} /> : null}
+      {selected && canEdit ? (
+        <Card className="check-edit-card" variant="secondary">
+          <div className="check-edit-card-header">
+            <div>
+              <span className="review-section-label">Check configuration</span>
+              <h3>Edit {selected.name}</h3>
+              <p>Changes apply to future evaluations and do not rewrite existing results.</p>
+            </div>
+            <Button type="button" variant="tertiary" size="sm" onPress={() => setSelectedId('')}>
+              Close
+            </Button>
+          </div>
+          <EditCheckForm scorer={selected} agents={agents} />
+        </Card>
+      ) : null}
     </div>
   );
 }
