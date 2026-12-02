@@ -122,6 +122,7 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
       {agent !== undefined ? (
         <ContractCenter
           agent={agent}
+          window={window}
           checks={checks?.ok ? checks.data : undefined}
           grading={grading?.ok ? grading.data : undefined}
           passportsOn={passportsOn}

@@ -12,17 +12,23 @@ function State({ tone, children }: { tone: 'good' | 'warning' | 'muted'; childre
 
 export async function ContractCenter({
   agent,
+  window,
   checks,
   grading,
   passportsOn,
 }: {
   agent: string;
+  window: string;
   checks?: AgentChecks;
   grading?: GradingResponse;
   passportsOn: boolean;
 }) {
-  const passport = passportsOn ? await settle(api.agentPassport(agent)) : undefined;
+  const [passport, drift] = passportsOn
+    ? await Promise.all([settle(api.agentPassport(agent)), settle(api.passportDrift(window))])
+    : [undefined, undefined];
   const passportActive = passport?.ok && passport.data.active;
+  const driftSignals = drift?.ok ? drift.data.signals.filter((signal) => signal.agent === agent) : [];
+  const driftFindings = drift?.ok ? drift.data.findings.filter((finding) => finding.agent === agent) : [];
   const checkedRuns = checks?.versions.reduce((sum, version) => sum + version.runs_checked, 0) ?? 0;
   const checkCount = checks ? new Set(checks.scores.map((score) => score.name)).size : 0;
   const outcomeRuns = grading?.grades.reduce((sum, grade) => sum + grade.evaluated_runs, 0) ?? 0;
@@ -47,8 +53,16 @@ export async function ContractCenter({
           <div className="contract-center-item">
             <span className="review-section-label">Declared contract</span>
             <strong>{passportActive ? `Passport v${passport.data.active!.version}` : 'Not declared'}</strong>
-            <State tone={passportActive ? 'good' : 'warning'}>{passportActive ? 'Observed' : 'Unknown'}</State>
-            <p>{passportActive ? 'Allowed tools, data classes, and limits are available for observation.' : 'Bindle cannot make a contract claim until a passport is pushed.'}</p>
+            <State tone={!passportActive ? 'warning' : driftSignals.length || driftFindings.length ? 'warning' : 'good'}>
+              {!passportActive ? 'Unknown' : driftSignals.length || driftFindings.length ? 'Drift observed' : 'Observed'}
+            </State>
+            <p>
+              {!passportActive
+                ? 'Bindle cannot make a contract claim until a passport is pushed.'
+                : driftSignals.length || driftFindings.length
+                  ? `${driftSignals.length + driftFindings.length} observed drift signal${driftSignals.length + driftFindings.length === 1 ? '' : 's'} in this window.`
+                  : 'Allowed tools, data classes, and limits are available for observation.'}
+            </p>
           </div>
           <div className="contract-center-item">
             <span className="review-section-label">Eval evidence</span>
