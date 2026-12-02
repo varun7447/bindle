@@ -51,7 +51,13 @@ export default async function TracePage({
   const wf = buildWaterfall(steps);
   const story = buildStory(trace, steps);
   const ctx = contextProfile(steps);
-  const [datasets, linkRes, stop, me] = await Promise.all([settle(api.datasets()), settle(api.traceLinks(id)), settle(api.runStop(id)), settle(api.me())]);
+  const [datasets, linkRes, stop, me, outcomeRes] = await Promise.all([
+    settle(api.datasets()),
+    settle(api.traceLinks(id)),
+    settle(api.runStop(id)),
+    settle(api.me()),
+    settle(api.traceOutcomes(id)),
+  ]);
   const links = linkRes.ok ? linkRes.data.links : [];
   const linkGroups = groupLinks(links);
   const linkLine = linkSentence(links, trace.started_at);
@@ -206,6 +212,35 @@ export default async function TracePage({
           Contract evidence is observational: it reports what this trace proves and never turns an inferred signal into a verdict.
         </div>
       </section>
+
+      {outcomeRes?.ok ? (
+        <section className="panel outcome-lineage-panel" aria-labelledby="outcome-lineage-heading">
+          <div className="contract-heading">
+            <div>
+              <div className="sub">Business outcome evidence</div>
+              <h2 id="outcome-lineage-heading">Run → outcome lineage</h2>
+            </div>
+            <span className={`badge ${outcomeRes.data.outcomes.length ? 'badge-ok' : ''}`}>
+              {outcomeRes.data.outcomes.length ? `${outcomeRes.data.outcomes.length} matched` : 'No matched outcome'}
+            </span>
+          </div>
+          {outcomeRes.data.outcomes.length ? (
+            <div className="outcome-lineage-list">
+              {outcomeRes.data.outcomes.map((outcome) => (
+                <div key={`${outcome.name}-${outcome.occurred_at}`} className="outcome-lineage-row">
+                  <span className={outcome.success ? 'metric-good' : 'metric-warn'} aria-hidden="true">{outcome.success ? '✓' : '!'}</span>
+                  <div>
+                    <strong>{outcome.name.replaceAll('_', ' ')}</strong>
+                    <span className="sub">{outcome.success ? 'Business outcome succeeded' : 'Business outcome failed'} · {formatTime(outcome.occurred_at)}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="sub">No payload-bearing outcome is attached to this run. Pending and unmatched events remain visible in Settings → Outcomes until they can be attributed.</p>
+          )}
+        </section>
+      ) : null}
 
       {linkGroups.length ? (
         <details className="panel evidence-panel" style={{ marginBottom: 16 }}>

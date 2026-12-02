@@ -109,6 +109,7 @@ func (s *Server) Handler() http.Handler {
 	api := http.NewServeMux()
 	api.HandleFunc("GET /api/runs", s.listRuns)
 	api.HandleFunc("GET /api/traces/{id}", s.getTrace)
+	api.HandleFunc("GET /api/traces/{id}/outcomes", s.traceOutcomes)
 	api.HandleFunc("GET /api/traces/{id}/steps/{step}", s.getStep)
 	api.HandleFunc("GET /api/traces/{id}/links", s.traceLinks)
 	api.HandleFunc("GET /api/overview", s.overview)

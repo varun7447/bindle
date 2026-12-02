@@ -75,6 +75,14 @@ type gradingStore struct {
 	gotRev   []string
 }
 
+func (g *gradingStore) MatchedOutcomeSignals(_ context.Context, _ string, _ time.Time, traceIDs []string) (map[string][]outcomes.MatchedOutcome, error) {
+	out := map[string][]outcomes.MatchedOutcome{}
+	for _, id := range traceIDs {
+		out[id] = []outcomes.MatchedOutcome{{TraceID: id, Name: "ticket_reopened", Success: false, OccurredAt: now.Add(-time.Hour)}}
+	}
+	return out, nil
+}
+
 func (g *gradingStore) GradingFacts(context.Context, string, time.Time, time.Time) ([]outcomes.RunFacts, map[string][]outcomes.OutcomeFact, bool, error) {
 	return g.runs, map[string][]outcomes.OutcomeFact{}, false, nil
 }
@@ -143,6 +151,15 @@ func TestOutcomeGradingEndpoints(t *testing.T) {
 	g := body["grades"].([]any)[0].(map[string]any)
 	if g["reversed"] != float64(1) || g["headline"] != "v12: 100% passed evals, but 50% of runs were later reversed (ticket reopened)." {
 		t.Fatalf("grade %v", g)
+	}
+
+	traceID := strings.Repeat("a", 32)
+	if w, body := get(t, h, "/api/traces/"+traceID+"/outcomes", "tok-a"); w.Code != 200 ||
+		body["trace_id"] != traceID || len(body["outcomes"].([]any)) != 1 {
+		t.Fatalf("trace outcomes %d %v", w.Code, body)
+	}
+	if w, _ := get(t, h, "/api/traces/not-a-trace/outcomes", "tok-a"); w.Code != 400 {
+		t.Fatalf("bad trace outcome id: %d", w.Code)
 	}
 	if rr := g["reversed_runs"].([]any); len(rr) != 1 || rr[0].(map[string]any)["trace_id"] != "r1" {
 		t.Fatalf("reversed runs %v", rr)

@@ -65,6 +65,13 @@ export interface OutcomeEvent {
   matched_at?: string;
 }
 
+export interface MatchedOutcomeSignal {
+  trace_id: string;
+  name: string;
+  success: boolean;
+  occurred_at: string;
+}
+
 /** Whether the workspace has outcome grading on (from GET /api/features). */
 export function gradingOn(features: string[] | undefined): boolean {
   return !!features?.includes(OUTCOME_GRADING);

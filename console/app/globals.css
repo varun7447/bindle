@@ -2480,6 +2480,33 @@ tr.cmp-changed td { background: var(--warning-bg); }
   border-radius: var(--radius-sm);
   background: var(--surface-2);
 }
+.outcome-lineage-panel {
+  display: grid;
+  gap: calc(var(--spacing) * 3);
+  margin-bottom: 16px;
+}
+.outcome-lineage-list {
+  display: grid;
+  gap: calc(var(--spacing) * 1.5);
+}
+.outcome-lineage-row {
+  display: flex;
+  align-items: flex-start;
+  gap: calc(var(--spacing) * 2.5);
+  padding: calc(var(--spacing) * 2.5) calc(var(--spacing) * 3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.outcome-lineage-row > span {
+  flex: none;
+  font-size: 17px;
+  font-weight: 750;
+}
+.outcome-lineage-row > div {
+  display: grid;
+  gap: calc(var(--spacing) * .75);
+}
 .problem-candidate-summary {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

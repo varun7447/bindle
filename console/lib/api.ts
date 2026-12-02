@@ -12,7 +12,7 @@ import type { ChannelTest } from './alerting';
 import type { SecurityResponse } from './security';
 import type { AgentPassportResponse, DriftResponse, MgmtKey, PassportPreflight, PassportVersion } from './passports';
 import type { TopicsResponse } from './topics';
-import type { GradingResponse, OutcomeEndpoint, OutcomeEvent, OutcomeEventStatus, OutcomeSettings } from './grading';
+import type { GradingResponse, MatchedOutcomeSignal, OutcomeEndpoint, OutcomeEvent, OutcomeEventStatus, OutcomeSettings } from './grading';
 import type { AgentLimit, LimitsResponse } from './limits';
 import type { AWSPrice, ModelUsage, PriceOverride, PricesResponse } from './prices';
 import type { ToolHealth, VersionStats, VersionToolUsage } from './agents';
@@ -146,6 +146,10 @@ export const api = {
   trace: async (id: string) => {
     if (!isTraceId(id)) throw new ApiError(400, 'bad_request', 'Invalid trace ID');
     return get<TraceResponse>(`/api/traces/${id}`);
+  },
+  traceOutcomes: async (id: string) => {
+    if (!isTraceId(id)) throw new ApiError(400, 'bad_request', 'Invalid trace ID');
+    return get<{ trace_id: string; outcomes: MatchedOutcomeSignal[] }>(`/api/traces/${id}/outcomes`);
   },
   traceLinks: async (id: string) => {
     if (!isTraceId(id)) throw new ApiError(400, 'bad_request', 'Invalid trace ID');
