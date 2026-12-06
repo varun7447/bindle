@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Card } from '@heroui/react';
 import { Breadcrumbs } from '@heroui/react';
 import { LayersIcon } from '@/components/Icons';
 import { ApiErrorPanel, settle } from '@/components/ui';
@@ -37,12 +38,12 @@ export default async function FromProblemsPage({ searchParams }: { searchParams:
       <>
         {head}
         <div className="workspace-page">
-        <section className="panel">
+        <Card variant="default">
           <div className="empty">
             Nothing to add: open this from a failure on <Link href="/">Home</Link>, from <Link href="/sessions">Sessions</Link>, or from an agent on the{' '}
             <Link href="/agents">Agents</Link> page.
           </div>
-        </section>
+        </Card>
         </div>
       </>
     );
@@ -53,7 +54,7 @@ export default async function FromProblemsPage({ searchParams }: { searchParams:
     <>
       {head}
       <div className="workspace-page">
-      <section className="panel stack">
+      <Card className="stack" variant="default">
         <h2 style={{ margin: 0, fontSize: 15 }}>{title}</h2>
         {!sugg.ok ? (
           <ApiErrorPanel error={sugg.error} />
@@ -83,7 +84,7 @@ export default async function FromProblemsPage({ searchParams }: { searchParams:
             />
           </>
         )}
-      </section>
+      </Card>
       </div>
     </>
   );

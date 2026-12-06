@@ -50,13 +50,15 @@ type ConfigStore interface {
 
 // Server holds the API's dependencies.
 type Server struct {
-	Store    query.Store
-	Keys     KeyStore      // nil disables the /api/keys endpoints (503)
-	Config   ConfigStore   // nil disables the /api/config endpoints (503)
-	Alerting AlertingStore // nil disables the alert rule/channel endpoints (503)
-	Evals    EvalStore     // nil disables the checks and datasets endpoints (503)
-	Reviews  ReviewStore   // nil disables the human review queue (503)
-	Stops    RunStopStore  // nil disables stopping runs (503)
+	Store     query.Store
+	Keys      KeyStore                // nil disables the /api/keys endpoints (503)
+	Config    ConfigStore             // nil disables the /api/config endpoints (503)
+	Alerting  AlertingStore           // nil disables the alert rule/channel endpoints (503)
+	Evals     EvalStore               // nil disables the checks and datasets endpoints (503)
+	Reviews   ReviewStore             // nil disables the human review queue (503)
+	Stops     RunStopStore            // nil disables stopping runs (503)
+	Lifecycle ExecutionLifecycleStore // nil disables durable execution lifecycle (503)
+	Approvals ApprovalStore           // nil disables approval workflow (503)
 	// Features lists the workspace's operator-set feature flags; nil means
 	// every flagged feature is off.
 	Features FeatureLister
@@ -73,6 +75,7 @@ type Server struct {
 	Ship             ShipStore
 	Outcomes         OutcomeAdmin          // outcome grading (feature "outcome_grading"); nil hides it (404)
 	Proofs           ProofStore            // immutable Proof Pack storage; nil disables persistence
+	ReleasePolicies  ReleasePolicyStore    // versioned release policy registry; nil disables it
 	Attestations     AttestationStore      // immutable release attestations; nil disables persistence
 	EvaluatorResults EvaluatorResultStore  // customer-run signed evaluator results; nil disables (503)
 	DataPlanes       DataPlaneStore        // deployment profiles and health; nil disables (503)
@@ -112,6 +115,7 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("GET /api/traces/{id}/outcomes", s.traceOutcomes)
 	api.HandleFunc("GET /api/traces/{id}/steps/{step}", s.getStep)
 	api.HandleFunc("GET /api/traces/{id}/links", s.traceLinks)
+	api.HandleFunc("GET /api/traces/{id}/graph", s.traceGraph)
 	api.HandleFunc("GET /api/overview", s.overview)
 	api.HandleFunc("GET /api/alerts", s.alerts)
 	api.HandleFunc("GET /api/insights", s.insights)
@@ -149,6 +153,7 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("GET /api/agents/topics", s.agentTopics)
 	api.HandleFunc("GET /api/security", s.securitySignals)
 	s.evalRoutes(api)
+	s.releasePolicyRoutes(api)
 	api.HandleFunc("GET /api/evidence-map", s.evidenceMap)
 	api.HandleFunc("POST /api/evaluator-results", s.putEvaluatorResult)
 	api.HandleFunc("GET /api/evaluator-results/{id}", s.getEvaluatorResult)
@@ -158,6 +163,7 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("PUT /api/data-planes/{id}/assignment", s.assignDataPlane)
 	api.HandleFunc("PUT /api/data-planes/{id}/health", s.updateDataPlaneHealth)
 	s.reviewRoutes(api)
+	s.approvalRoutes(api)
 	s.passportRoutes(api)
 	s.learningRoutes(api)
 	s.shipRoutes(api)
@@ -165,6 +171,8 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("POST /api/traces/{id}/steps/{step}/replay-matrix", s.replayMatrix)
 	api.HandleFunc("GET /api/traces/{id}/stop", s.getRunStop)
 	api.HandleFunc("POST /api/traces/{id}/stop", s.stopRun)
+	api.HandleFunc("GET /api/traces/{id}/lifecycle", s.getExecutionLifecycle)
+	api.HandleFunc("POST /api/traces/{id}/lifecycle", s.transitionExecution)
 	api.HandleFunc("GET /api/traces/{id}/cassette", s.getCassette)
 	api.HandleFunc("GET /api/alert-rules", s.listAlertRules)
 	api.HandleFunc("POST /api/alert-rules", s.createAlertRule)

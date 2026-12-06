@@ -62,10 +62,12 @@ export function DeltaText({ d, vs }: { d: Delta; vs: string }) {
 
 export function Tile({ label, value, note, help, delta, vs, icon }: { label: string; value: string; note?: string; help?: string; delta?: Delta; vs?: string; icon?: React.ReactNode }) {
   return (
-    <Card className="panel tile heroui-tile" variant="default">
-      <div className="tile-label">
-        {icon ? <span className="tile-icon" aria-hidden="true">{icon}</span> : null}
-        {label}
+    <Card className="tile heroui-tile" variant="default">
+      <div className="tile-header">
+        <div className="tile-label">
+          {icon ? <span className="tile-icon" aria-hidden="true">{icon}</span> : null}
+          <span>{label}</span>
+        </div>
         {help ? <Help>{help}</Help> : null}
       </div>
       <div className="tile-value">{value}</div>

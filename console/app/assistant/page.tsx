@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Button, Card, Input } from '@heroui/react';
 import { SearchIcon } from '@/components/Icons';
 import { ApiErrorPanel, KindChip, StatusBadge, settle } from '@/components/ui';
 import { AddTracesToDataset } from '@/app/evals/Forms';
@@ -7,6 +8,8 @@ import { requireSession } from '@/lib/auth';
 import { formatRelative, formatTime } from '@/lib/format';
 import { interpretEvidenceQuestion } from '@/lib/evidence-query';
 import { segments } from '@/lib/search';
+import { PageHeader } from '@/components/PageHeader';
+import { FilterBar } from '@/components/DesignSystem';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,38 +27,38 @@ export default async function EvidenceAssistantPage({ searchParams }: { searchPa
   const now = Date.now();
 
   return (
-    <>
-      <div className="page-head">
-        <div>
-          <div className="sub"><Link href="/search">Search</Link> / Evidence query</div>
-          <h1 className="title"><span className="title-icon" aria-hidden="true"><SearchIcon /></span>Evidence query</h1>
-          <div className="sub">Ask a plain-language question. Bindle shows how it interpreted the question and links every answer to redacted evidence.</div>
-        </div>
-      </div>
-      <section className="panel" style={{ marginBottom: 16 }}>
+    <div className="operations-page">
+      <PageHeader
+        icon={<SearchIcon />}
+        eyebrow="Operations"
+        title="Evidence query"
+        description={<>Ask a plain-language question. Bindle shows how it interpreted the question and links every answer to redacted evidence.</>}
+        breadcrumb={<Link href="/search">Search</Link>}
+      />
+      <FilterBar>
         <form className="filters" method="get" action="/assistant" role="search">
-          <input name="q" defaultValue={question} placeholder='e.g. “failed refund runs in the last 24 hours”' aria-label="Evidence question" style={{ width: 460 }} maxLength={200} autoFocus />
-          <button type="submit" className="btn btn-primary">Find evidence</button>
+          <Input name="q" defaultValue={question} placeholder='e.g. “failed refund runs in the last 24 hours”' aria-label="Evidence question" className="assistant-query-input" maxLength={200} autoFocus variant="secondary" />
+          <Button type="submit" variant="primary">Find evidence</Button>
         </form>
         <p className="sub" style={{ marginBottom: 0 }}>Read-only and deterministic: no model call, no stored provider key, and no changes without an explicit action elsewhere in the console.</p>
-      </section>
+      </FilterBar>
       {!interpretation ? (
-        <section className="panel">
+        <Card variant="default">
           <h2>Try a question</h2>
           <div className="chips">
             <Link className="chip" href="/assistant?q=failed+refund+runs+in+the+last+24+hours">Failed refund runs today</Link>
             <Link className="chip" href="/assistant?q=timeout+errors+in+the+last+7+days">Timeout errors this week</Link>
             <Link className="chip" href="/assistant?q=negative+feedback+agent+support">Support agent feedback</Link>
           </div>
-        </section>
+        </Card>
       ) : !results!.ok ? <ApiErrorPanel error={results!.error} /> : (
         <>
-          <section className="panel" style={{ marginBottom: 16 }}>
+          <Card variant="default">
             <div className="sub">Interpreted as</div>
             <strong>{interpretation.explanation}</strong>
-          </section>
-          {results!.data.hits.length === 0 ? <section className="panel empty">No evidence matched that interpretation. Try a broader phrase or a longer time window.</section> : (
-            <section className="panel panel-flush">
+          </Card>
+          {results!.data.hits.length === 0 ? <Card className="empty" variant="default">No evidence matched that interpretation. Try a broader phrase or a longer time window.</Card> : (
+            <Card className="bindle-card-flush" variant="default">
               <div className="section-title">
                 <h2>{results!.data.hits.length} matching evidence record{results!.data.hits.length === 1 ? '' : 's'}</h2>
                 {datasets?.ok ? <AddTracesToDataset traceIds={results!.data.hits.map((h) => h.trace_id)} datasets={datasets.data.datasets.map((d) => ({ id: d.id, name: d.name }))} /> : null}
@@ -73,10 +76,10 @@ export default async function EvidenceAssistantPage({ searchParams }: { searchPa
                   </li>
                 ))}
               </ul>
-            </section>
+            </Card>
           )}
         </>
       )}
-    </>
+    </div>
   );
 }

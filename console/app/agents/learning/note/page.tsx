@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { Button, Table, TextArea } from '@heroui/react';
 import { BotIcon } from '@/components/Icons';
 import { ApiErrorPanel, Help, settle } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
@@ -10,6 +11,7 @@ import { STATUS_LABEL, checkOf, isFlagged, learningOn, nextStep, scanReason, tar
 import type { Scan, VaultNote } from '@/lib/learning';
 import { measurementLine, proofLine, releaseState } from '@/lib/shipping';
 import { killSkillAction, reviewAction, saveNoteAction, skillAction } from '../actions';
+import { AgentTable } from '../../AgentTable';
 
 export const dynamic = 'force-dynamic';
 
@@ -90,7 +92,7 @@ export default async function NotePage({ searchParams }: { searchParams: Promise
       ) : null}
 
       {note && note.kind === 'skill' ? (
-        <section className="panel" style={{ marginBottom: 16 }} aria-labelledby="status-h">
+        <section className="bindle-surface" style={{ marginBottom: 16 }} aria-labelledby="status-h">
           <h2 id="status-h" style={{ marginTop: 0 }}>
             {note.status ? STATUS_LABEL[note.status] : ''} · {nextStep(note, owner, hasPassport)}
           </h2>
@@ -117,34 +119,34 @@ export default async function NotePage({ searchParams }: { searchParams: Promise
               <form action={skillAction}>
                 {hidden(note.sha256)}
                 <input type="hidden" name="action" value="approve" />
-                <button type="submit" className="btn btn-primary btn-sm">
+                <Button type="submit" variant="primary" size="sm">
                   Approve
-                </button>
+                </Button>
               </form>
             ) : null}
             {isFlagged(note) && note.reviewed_sha256 !== note.sha256 && reviewers.ok && reviewers.data.me ? (
               <form action={reviewAction}>
                 {hidden(note.sha256)}
-                <button type="submit" className="btn btn-sm">
+                <Button type="submit" variant="secondary" size="sm">
                   Clear the scan (security reviewer)
-                </button>
+                </Button>
               </form>
             ) : null}
             {note.status !== 'retired' ? (
               <form action={skillAction}>
                 {hidden(note.sha256)}
                 <input type="hidden" name="action" value="retire" />
-                <button type="submit" className="btn btn-sm">
+                <Button type="submit" variant="secondary" size="sm">
                   Retire
-                </button>
+                </Button>
               </form>
             ) : (
               <form action={skillAction}>
                 {hidden(note.sha256)}
                 <input type="hidden" name="action" value="restore" />
-                <button type="submit" className="btn btn-sm">
+                <Button type="submit" variant="secondary" size="sm">
                   Restore as draft
-                </button>
+                </Button>
               </form>
             )}
           </div>
@@ -152,7 +154,7 @@ export default async function NotePage({ searchParams }: { searchParams: Promise
       ) : null}
 
       {proofs?.ok && note ? (
-        <section className="panel" style={{ marginBottom: 16 }} aria-labelledby="proof-h">
+        <section className="bindle-surface" style={{ marginBottom: 16 }} aria-labelledby="proof-h">
           <h2 id="proof-h" style={{ marginTop: 0 }}>
             Proof{' '}
             <Help>
@@ -187,7 +189,7 @@ export default async function NotePage({ searchParams }: { searchParams: Promise
       ) : null}
 
       {shipped?.ok && shipped.data.releases.length > 0 ? (
-        <section className="panel panel-flush" style={{ marginBottom: 16 }} aria-labelledby="releases-h">
+        <section className="bindle-surface bindle-surface-flush" style={{ marginBottom: 16 }} aria-labelledby="releases-h">
           <div className="section-title">
             <h2 id="releases-h">
               Releases{' '}
@@ -199,36 +201,34 @@ export default async function NotePage({ searchParams }: { searchParams: Promise
                 <input type="hidden" name="path" value={path} />
                 <input type="hidden" name="from" value="note" />
                 <input type="hidden" name="killed" value={String(!shipped.data.settings.killed.includes(path))} />
-                <button type="submit" className="btn btn-sm">
+                <Button type="submit" variant="secondary" size="sm">
                   {shipped.data.settings.killed.includes(path) ? 'Switch back on' : 'Kill switch: stop this skill'}
-                </button>
+                </Button>
               </form>
             ) : null}
           </div>
-          <table>
-            <thead>
-              <tr>
-                <th style={{ paddingLeft: 18 }}>Release</th>
-                <th>State</th>
-                <th>Measured</th>
-                <th style={{ paddingRight: 18 }}>Released</th>
-              </tr>
-            </thead>
-            <tbody>
+          <AgentTable ariaLabel="Skill releases">
+            <Table.Header>
+                <Table.Column isRowHeader>Release</Table.Column>
+                <Table.Column>State</Table.Column>
+                <Table.Column>Measured</Table.Column>
+                <Table.Column>Released</Table.Column>
+            </Table.Header>
+            <Table.Body>
               {shipped.data.releases.map((r) => (
-                <tr key={r.release}>
-                  <td style={{ paddingLeft: 18 }}>{r.release}</td>
-                  <td>{releaseState(r, shipped.data.settings.killed)}</td>
-                  <td className="sub">{r.state === 'active' ? measurementLine(r.measurement) : ''}</td>
-                  <td style={{ paddingRight: 18 }}>{formatRelative(r.released_at, now)}</td>
-                </tr>
+                <Table.Row key={r.release}>
+                  <Table.Cell>{r.release}</Table.Cell>
+                  <Table.Cell>{releaseState(r, shipped.data.settings.killed)}</Table.Cell>
+                  <Table.Cell>{r.state === 'active' ? measurementLine(r.measurement) : ''}</Table.Cell>
+                  <Table.Cell>{formatRelative(r.released_at, now)}</Table.Cell>
+                </Table.Row>
               ))}
-            </tbody>
-          </table>
+            </Table.Body>
+          </AgentTable>
         </section>
       ) : null}
 
-      <section className="panel" style={{ marginBottom: 16 }} aria-labelledby="edit-h">
+      <section className="bindle-surface" style={{ marginBottom: 16 }} aria-labelledby="edit-h">
         <h2 id="edit-h" style={{ marginTop: 0 }}>
           {note ? 'Text' : 'Write the note'}{' '}
           <Help>
@@ -243,16 +243,16 @@ export default async function NotePage({ searchParams }: { searchParams: Promise
           <label className="visually-hidden" htmlFor="note-content">
             Note text
           </label>
-          <textarea id="note-content" name="content" rows={18} defaultValue={note?.content ?? ''} className="mono" style={{ width: '100%' }} required />
-          <button type="submit" className="btn btn-sm" style={{ marginTop: 8 }}>
+          <TextArea id="note-content" name="content" rows={18} defaultValue={note?.content ?? ''} className="mono" required />
+          <Button type="submit" variant="secondary" size="sm" style={{ marginTop: 8 }}>
             Save
-          </button>
+          </Button>
         </form>
       </section>
 
       {note ? (
         <div className="grid-2">
-          <section className="panel" aria-labelledby="links-h">
+          <section className="bindle-surface" aria-labelledby="links-h">
             <h2 id="links-h" style={{ marginTop: 0 }}>
               Links
             </h2>
@@ -286,38 +286,36 @@ export default async function NotePage({ searchParams }: { searchParams: Promise
               </>
             ) : null}
           </section>
-          <section className="panel panel-flush" aria-labelledby="history-h">
+          <section className="bindle-surface bindle-surface-flush" aria-labelledby="history-h">
             <div className="section-title">
               <h2 id="history-h">History</h2>
               <span className="sub">Newest first · every version is kept</span>
             </div>
-            <table>
-              <thead>
-                <tr>
-                  <th className="num" style={{ paddingLeft: 18 }}>
+            <AgentTable ariaLabel="Note history">
+              <Table.Header>
+                  <Table.Column isRowHeader>
                     #
-                  </th>
-                  <th>What</th>
-                  <th>Who</th>
-                  <th style={{ paddingRight: 18 }}>When</th>
-                </tr>
-              </thead>
-              <tbody>
+                  </Table.Column>
+                  <Table.Column>What</Table.Column>
+                  <Table.Column>Who</Table.Column>
+                  <Table.Column>When</Table.Column>
+              </Table.Header>
+              <Table.Body>
                 {(note.versions ?? []).map((v) => (
-                  <tr key={v.version}>
-                    <td className="num" style={{ paddingLeft: 18 }}>
+                  <Table.Row key={v.version}>
+                    <Table.Cell>
                       {v.version}
-                    </td>
-                    <td>
+                    </Table.Cell>
+                    <Table.Cell>
                       {v.action}
                       {v.status ? ` → ${v.status}` : ''}
-                    </td>
-                    <td className="mono">{v.edited_by}</td>
-                    <td style={{ paddingRight: 18 }}>{formatRelative(v.edited_at, now)}</td>
-                  </tr>
+                    </Table.Cell>
+                    <Table.Cell className="mono">{v.edited_by}</Table.Cell>
+                    <Table.Cell>{formatRelative(v.edited_at, now)}</Table.Cell>
+                  </Table.Row>
                 ))}
-              </tbody>
-            </table>
+              </Table.Body>
+            </AgentTable>
           </section>
         </div>
       ) : null}

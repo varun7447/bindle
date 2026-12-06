@@ -2,6 +2,8 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Button, Input } from '@heroui/react';
 import { paletteCommands, type Command } from '@/lib/commands';
 import {
   BellIcon,
@@ -42,10 +44,14 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(0);
+  const [mounted, setMounted] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const items = useMemo(() => paletteCommands(q), [q]);
 
-  useEffect(() => input.current?.focus(), []);
+  useEffect(() => setMounted(true), []);
+  useEffect(() => {
+    if (mounted) input.current?.focus();
+  }, [mounted]);
   useEffect(() => setSel(0), [q]);
 
   const run = (c: Command | undefined) => {
@@ -54,13 +60,17 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     router.push(c.href);
   };
 
-  return (
+  if (!mounted) return null;
+
+  return createPortal(
     <div className="cmdk-backdrop" onMouseDown={onClose}>
       <div className="cmdk" role="dialog" aria-modal="true" aria-label="Search or jump to" onMouseDown={(e) => e.stopPropagation()}>
-        <input
+        <Input
           ref={input}
           value={q}
           onChange={(e) => setQ(e.target.value)}
+          variant="secondary"
+          className="cmdk-input"
           placeholder="Go to a page, paste a trace ID, or type an agent name…"
           aria-label="Search"
           role="combobox"
@@ -85,18 +95,26 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
             {items.map((c, i) => {
               const Icon = ICONS[c.icon];
               return (
-                <li key={c.id}>
-                  <button id={`cmdk-${i}`} type="button" role="option" aria-selected={i === sel} onMouseEnter={() => setSel(i)} onClick={() => run(c)}>
+                <li key={c.id} role="option" aria-selected={i === sel}>
+                  <Button
+                    id={`cmdk-${i}`}
+                    type="button"
+                    variant="ghost"
+                    className="cmdk-option"
+                    onMouseEnter={() => setSel(i)}
+                    onPress={() => run(c)}
+                  >
                     <Icon />
                     {c.label}
                     {c.hint ? <span className="cmdk-hint">{c.hint}</span> : null}
-                  </button>
+                  </Button>
                 </li>
               );
             })}
           </ul>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

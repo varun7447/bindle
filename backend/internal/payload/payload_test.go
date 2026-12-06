@@ -6,9 +6,12 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/bindle-ai/bindle/backend/internal/awsv4"
 )
@@ -47,6 +50,19 @@ func TestFileStore(t *testing.T) {
 	}
 	if err := s.Put(ctx, "../escape", []byte("x")); err == nil {
 		t.Fatal("path escape accepted")
+	}
+	if err := s.Put(ctx, "tenants/t/2026.12.01/tr/st/input", []byte("old")); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Put(ctx, "tenants/t/2026.12.05/tr/st/output", []byte("new")); err != nil {
+		t.Fatal(err)
+	}
+	deleted, err := s.DeleteBefore(ctx, time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC))
+	if err != nil || deleted != 1 {
+		t.Fatalf("deleted=%d err=%v", deleted, err)
+	}
+	if _, err := os.Stat(filepath.Join(s.Dir, "tenants/t/2026.12.01/tr/st/input")); !os.IsNotExist(err) {
+		t.Fatalf("old payload remains: %v", err)
 	}
 }
 
@@ -89,7 +105,14 @@ func (f *fakeS3) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case http.MethodPut:
 		b, _ := io.ReadAll(r.Body)
 		f.objs[r.URL.Path] = b
+	case http.MethodDelete:
+		delete(f.objs, r.URL.Path)
+		w.WriteHeader(http.StatusNoContent)
 	case http.MethodGet:
+		if r.URL.Query().Get("list-type") == "2" {
+			_, _ = io.WriteString(w, `<ListBucketResult><Contents><Key>payloads/tenants/t/2026.12.01/tr/st/input</Key></Contents><Contents><Key>payloads/tenants/t/2026.12.05/tr/st/output</Key></Contents></ListBucketResult>`)
+			return
+		}
 		b, ok := f.objs[r.URL.Path]
 		if !ok {
 			w.WriteHeader(http.StatusNotFound)
@@ -125,6 +148,13 @@ func TestS3StoreAgainstFake(t *testing.T) {
 	}
 	if _, _, err := s.Get(ctx, "tenants/t/d/tr/st/nope", 3); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("missing: %v", err)
+	}
+	deleted, err := s.DeleteBefore(ctx, time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC))
+	if err != nil || deleted != 1 {
+		t.Fatalf("deleted=%d err=%v", deleted, err)
+	}
+	if _, ok := f.objs["/b/payloads/tenants/t/2026.12.01/tr/st/input"]; ok {
+		t.Fatal("expired S3 payload remains")
 	}
 	bad := &S3Store{Bucket: "b", Region: "us-west-2", Endpoint: srv.URL, Creds: staticCreds{AccessKeyID: "OTHER", SecretAccessKey: "x"}}
 	if err := bad.Put(ctx, "k", []byte("x")); err == nil || !strings.Contains(err.Error(), "AccessDenied") {

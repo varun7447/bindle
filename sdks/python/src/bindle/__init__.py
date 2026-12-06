@@ -39,6 +39,7 @@ __all__ = [
     "init", "flush", "shutdown", "step", "trace_step", "trace_tool",
     "decision", "handoff", "score", "feedback", "outcome", "correlate", "current_trace_id", "set_session", "check_limits", "limits_status",
     "LimitExceeded", "Redactor", "context_token", "resume", "inject_mcp_meta", "mcp_server_context",
+    "lifecycle", "request_approval",
     "Cassette", "UnrecordedCall", "RecordedToolError", "skills",
 ]
 __version__ = "0.1.0"
@@ -46,6 +47,10 @@ __version__ = "0.1.0"
 log = logging.getLogger("bindle")
 _TRACER_NAME = "bindle"
 _MAX_CAPTURE = 16 * 1024
+_LIFECYCLE_STATES = frozenset({
+    "queued", "running", "waiting_for_approval", "waiting_for_event",
+    "resumed", "completed", "failed", "cancelled", "expired",
+})
 
 _lock = threading.Lock()
 _session_var: "contextvars.ContextVar[Optional[str]]" = contextvars.ContextVar("bindle_session", default=None)
@@ -571,6 +576,55 @@ def current_trace_id() -> Optional[str]:
         return format(ctx.trace_id, "032x") if ctx.is_valid else None
     except Exception:  # noqa: BLE001
         return None
+
+
+def lifecycle(state: str, *, reason: Optional[str] = None, ref: Optional[str] = None) -> bool:
+    """Record a durable execution lifecycle transition on the current run.
+
+    The event is intentionally append-only at the trace boundary. A worker
+    integration can forward the same state to Bindle's control-plane
+    lifecycle API when it needs durable recovery and resume semantics.
+    Returns False outside a recording span or for an unknown state; never
+    raises.
+    """
+    try:
+        normalized = str(state).strip().lower()
+        if normalized not in _LIFECYCLE_STATES:
+            return False
+        span = trace.get_current_span()
+        ctx = span.get_span_context()
+        if not ctx.is_valid or not span.is_recording():
+            return False
+        attrs = {"bindle.lifecycle.state": normalized}
+        if reason:
+            attrs["bindle.lifecycle.reason"] = str(reason)[:_MAX_CAPTURE]
+        if ref:
+            attrs["bindle.lifecycle.ref"] = str(ref)[:256]
+        span.add_event("bindle.execution.lifecycle", attrs)
+        return True
+    except Exception:  # noqa: BLE001 - never break the host app
+        return False
+
+
+def request_approval(title: str, *, reason: Optional[str] = None, ref: Optional[str] = None) -> bool:
+    """Create a durable approval request associated with the current run."""
+    try:
+        title = str(title).strip()
+        if not title:
+            return False
+        span = trace.get_current_span()
+        ctx = span.get_span_context()
+        if not ctx.is_valid or not span.is_recording():
+            return False
+        attrs = {"bindle.approval.title": title[:200]}
+        if reason:
+            attrs["bindle.approval.reason"] = str(reason)[:2048]
+        if ref:
+            attrs["bindle.approval.ref"] = str(ref)[:256]
+        span.add_event("bindle.execution.approval_requested", attrs)
+        return True
+    except Exception:  # noqa: BLE001 - never break the host app
+        return False
 
 
 def context_token() -> Optional[str]:

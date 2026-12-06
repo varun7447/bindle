@@ -49,6 +49,24 @@ export interface ReplayMatrixResponse {
   tool_coverage: 'not_requested' | 'complete' | 'partial' | 'unavailable';
   tool_calls_used: number;
   tool_incomplete: string[];
+  arena_summary: {
+    completed: number;
+    failed: number;
+    lowest_cost_id?: string;
+    lowest_latency_id?: string;
+    quality_verdict: 'unknown_without_evaluator';
+    metrics: {
+      id: string;
+      label?: string;
+      status: 'completed' | 'failed';
+      latency_ms?: number;
+      latency_delta_ms?: number;
+      cost_usd: number;
+      cost_known: boolean;
+      cost_delta_usd?: number;
+      output_changed?: boolean;
+    }[];
+  };
 }
 
 const ROLES = new Set(['system', 'user', 'assistant', 'tool']);

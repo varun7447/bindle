@@ -1,7 +1,7 @@
 'use client';
 
 import { useActionState, useState } from 'react';
-import { Button } from '@heroui/react';
+import { Button, Input, Label, ListBox, Select, TextField } from '@heroui/react';
 import { createExperimentAction, type EvalActionState } from '../actions';
 import { QualityDialog } from '../Forms';
 
@@ -33,32 +33,32 @@ export function ExperimentForm({ datasetId, versions, placement = 'section' }: {
           <form action={action} className="quality-dialog-form">
             <input type="hidden" name="dataset_id" value={datasetId} />
             <div className="quality-dialog-grid">
-              <label>
-                Baseline
-                <select name="baseline_version" required defaultValue="">
-                  <option value="">Choose version</option>
-                  {versions.map((version) => <option key={version} value={version}>{version || 'unversioned'}</option>)}
-                </select>
-              </label>
-              <label>
-                Candidate
-                <select name="candidate_version" required defaultValue="">
-                  <option value="">Choose version</option>
-                  {versions.map((version) => <option key={version} value={version}>{version || 'unversioned'}</option>)}
-                </select>
-              </label>
-              <label>
-                Max pass-rate drop (%)
-                <input name="max_pass_rate_drop" type="number" min="0" max="100" step="1" defaultValue="5" />
-              </label>
-              <label>
-                Max cost increase (%)
-                <input name="max_cost_increase" type="number" min="0" max="1000" step="1" defaultValue="10" />
-              </label>
-              <label>
-                Max duration increase (%)
-                <input name="max_duration_increase" type="number" min="0" max="1000" step="1" defaultValue="20" />
-              </label>
+              <Select name="baseline_version" isRequired variant="secondary">
+                <Label>Baseline</Label>
+                <Select.Trigger><Select.Value /><Select.Indicator /></Select.Trigger>
+                <Select.Popover><ListBox>
+                  {versions.map((version) => <ListBox.Item key={version} id={version} textValue={version || 'unversioned'}>{version || 'unversioned'}<ListBox.ItemIndicator /></ListBox.Item>)}
+                </ListBox></Select.Popover>
+              </Select>
+              <Select name="candidate_version" isRequired variant="secondary">
+                <Label>Candidate</Label>
+                <Select.Trigger><Select.Value /><Select.Indicator /></Select.Trigger>
+                <Select.Popover><ListBox>
+                  {versions.map((version) => <ListBox.Item key={version} id={version} textValue={version || 'unversioned'}>{version || 'unversioned'}<ListBox.ItemIndicator /></ListBox.Item>)}
+                </ListBox></Select.Popover>
+              </Select>
+              <TextField name="max_pass_rate_drop" defaultValue="5">
+                <Label>Max pass-rate drop (%)</Label>
+                <Input type="number" min="0" max="100" step="1" variant="secondary" />
+              </TextField>
+              <TextField name="max_cost_increase" defaultValue="10">
+                <Label>Max cost increase (%)</Label>
+                <Input type="number" min="0" max="1000" step="1" variant="secondary" />
+              </TextField>
+              <TextField name="max_duration_increase" defaultValue="20">
+                <Label>Max duration increase (%)</Label>
+                <Input type="number" min="0" max="1000" step="1" variant="secondary" />
+              </TextField>
             </div>
             <div className="quality-dialog-actions">
               <Button type="button" variant="secondary" onPress={() => setOpen(false)}>Cancel</Button>

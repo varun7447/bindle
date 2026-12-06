@@ -1,5 +1,7 @@
 import { ApiErrorPanel, settle } from '@/components/ui';
 import { SettingsSectionHeader } from '@/components/SettingsSectionHeader';
+import { ConsoleTable } from '@/components/ConsoleTable';
+import { Card, Table } from '@heroui/react';
 import { api } from '@/lib/api';
 import { requireSession } from '@/lib/auth';
 import { formatRelative, formatTime } from '@/lib/format';
@@ -36,40 +38,41 @@ export default async function KeysPage() {
         <ApiErrorPanel error={keys.error} />
       ) : (
         <div className="stack">
-          {canManage ? (
-            <section className="panel" aria-label="Create a key">
-              <CreateKeyForm />
-            </section>
-          ) : (
+          {!canManage ? (
             <div className="notice" role="note">
               <span aria-hidden="true">ⓘ</span>
               <div>Only owners and admins can create, rotate or revoke keys.</div>
             </div>
-          )}
-          <section className="panel" aria-label="Keys">
+          ) : null}
+          <Card className="settings-surface-card" variant="default" aria-label="Keys">
+            <div className="section-title settings-resource-header">
+              <div>
+                <h2>Ingest keys</h2>
+                <span className="sub">{keys.data.keys.length} configured</span>
+              </div>
+              {canManage ? <CreateKeyForm /> : null}
+            </div>
             {keys.data.keys.length === 0 ? (
               <div className="empty">No keys yet. Create one to connect your first agent.</div>
             ) : (
-              <table>
-                <thead>
-                  <tr>
-                    <th>Name</th>
-                    <th>Key</th>
-                    <th>Status</th>
-                    <th>Created</th>
-                    <th>Last used</th>
-                    {canManage ? <th>Actions</th> : null}
-                  </tr>
-                </thead>
-                <tbody>
+              <ConsoleTable ariaLabel="Ingest keys" className="keys-table">
+                <Table.Header>
+                  <Table.Column isRowHeader>Name</Table.Column>
+                  <Table.Column>Key</Table.Column>
+                  <Table.Column>Status</Table.Column>
+                  <Table.Column>Created</Table.Column>
+                  <Table.Column>Last used</Table.Column>
+                  {canManage ? <Table.Column>Actions</Table.Column> : null}
+                </Table.Header>
+                <Table.Body>
                   {keys.data.keys.map((k) => {
                     const status = keyStatus(k, now);
                     const label = STATUS_LABEL[status];
                     return (
-                      <tr key={k.id}>
-                        <td className="truncate">{k.name}</td>
-                        <td className="mono">{k.display_prefix}…</td>
-                        <td>
+                      <Table.Row key={k.id} id={k.id}>
+                        <Table.Cell className="truncate">{k.name}</Table.Cell>
+                        <Table.Cell className="mono">{k.display_prefix}…</Table.Cell>
+                        <Table.Cell>
                           <span className={label.cls}>
                             <span aria-hidden="true">{label.icon}</span> {label.text}
                           </span>
@@ -78,28 +81,28 @@ export default async function KeysPage() {
                               stops at {formatTime(k.expires_at)}
                             </div>
                           ) : null}
-                        </td>
-                        <td title={formatTime(k.created_at)}>{formatRelative(k.created_at, now)}</td>
-                        <td>{k.last_used_at ? formatRelative(k.last_used_at, now) : <span className="sub">Never</span>}</td>
+                        </Table.Cell>
+                        <Table.Cell><span title={formatTime(k.created_at)}>{formatRelative(k.created_at, now)}</span></Table.Cell>
+                        <Table.Cell>{k.last_used_at ? formatRelative(k.last_used_at, now) : <span className="sub">Never</span>}</Table.Cell>
                         {canManage ? (
-                          <td>
+                          <Table.Cell>
                             {status === 'active' ? (
-                              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                              <div className="key-actions">
                                 <RotateKeyForm id={k.id} />
                                 <RevokeKeyForm id={k.id} name={k.name} />
                               </div>
                             ) : status === 'rotating' ? (
                               <RevokeKeyForm id={k.id} name={k.name} />
                             ) : null}
-                          </td>
+                          </Table.Cell>
                         ) : null}
-                      </tr>
+                      </Table.Row>
                     );
                   })}
-                </tbody>
-              </table>
+                </Table.Body>
+              </ConsoleTable>
             )}
-          </section>
+          </Card>
           {passportsOn ? <MgmtKeys canManage={canManage} /> : null}
         </div>
       )}

@@ -1,4 +1,6 @@
 import { ApiErrorPanel, settle } from '@/components/ui';
+import { ConsoleTable } from '@/components/ConsoleTable';
+import { Card, Table } from '@heroui/react';
 import { api } from '@/lib/api';
 import { formatRelative, formatTime } from '@/lib/format';
 import { SCOPE_LABEL } from '@/lib/passports';
@@ -9,38 +11,38 @@ export async function MgmtKeys({ canManage }: { canManage: boolean }) {
   const res = await settle(api.mgmtKeys());
   const now = Date.now();
   return (
-    <section className="panel" aria-labelledby="mgmt-h" style={{ marginTop: 16 }}>
-      <div className="section-title" style={{ padding: 0 }}>
-        <h2 id="mgmt-h">Management keys</h2>
-        <span className="sub">For the CLI and CI, e.g. pushing passports. Agents can&apos;t use them, and ingest keys can&apos;t do this.</span>
+    <Card className="settings-surface-card" variant="default" aria-labelledby="mgmt-h" style={{ marginTop: 16 }}>
+      <div className="section-title settings-resource-header" style={{ padding: 0 }}>
+        <div>
+          <h2 id="mgmt-h">Management keys</h2>
+          <span className="sub">For the CLI and CI, e.g. pushing passports. Agents can&apos;t use them, and ingest keys can&apos;t do this.</span>
+        </div>
+        {canManage && res.ok ? <CreateMgmtKeyForm scopes={res.data.scopes} /> : null}
       </div>
       {!res.ok ? (
         <ApiErrorPanel error={res.error} />
       ) : (
         <div className="stack" style={{ marginTop: 12 }}>
-          {canManage ? <CreateMgmtKeyForm scopes={res.data.scopes} /> : null}
           {res.data.keys.length === 0 ? (
             <div className="empty">No management keys.</div>
           ) : (
-            <table>
-              <thead>
-                <tr>
-                  <th>Name</th>
-                  <th>Key</th>
-                  <th>May</th>
-                  <th>Created</th>
-                  <th>Last used</th>
-                  {canManage ? <th>Actions</th> : null}
-                </tr>
-              </thead>
-              <tbody>
+            <ConsoleTable ariaLabel="Management keys">
+              <Table.Header>
+                <Table.Column isRowHeader>Name</Table.Column>
+                <Table.Column>Key</Table.Column>
+                <Table.Column>May</Table.Column>
+                <Table.Column>Created</Table.Column>
+                <Table.Column>Last used</Table.Column>
+                {canManage ? <Table.Column>Actions</Table.Column> : null}
+              </Table.Header>
+              <Table.Body>
                 {res.data.keys.map((k) => (
-                  <tr key={k.id}>
-                    <td className="truncate">{k.name}</td>
-                    <td className="mono">{k.display_prefix}…</td>
-                    <td>{k.scopes.map((s) => SCOPE_LABEL[s] ?? s).join(', ')}</td>
-                    <td title={formatTime(k.created_at)}>{formatRelative(k.created_at, now)}</td>
-                    <td>
+                  <Table.Row key={k.id} id={k.id}>
+                    <Table.Cell className="truncate">{k.name}</Table.Cell>
+                    <Table.Cell className="mono">{k.display_prefix}…</Table.Cell>
+                    <Table.Cell>{k.scopes.map((s) => SCOPE_LABEL[s] ?? s).join(', ')}</Table.Cell>
+                    <Table.Cell><span title={formatTime(k.created_at)}>{formatRelative(k.created_at, now)}</span></Table.Cell>
+                    <Table.Cell>
                       {k.revoked_at ? (
                         <span className="badge badge-failed">
                           <span aria-hidden="true">✕</span> Revoked
@@ -50,15 +52,15 @@ export async function MgmtKeys({ canManage }: { canManage: boolean }) {
                       ) : (
                         <span className="sub">Never</span>
                       )}
-                    </td>
-                    {canManage ? <td>{k.revoked_at ? null : <RevokeMgmtKeyForm id={k.id} name={k.name} />}</td> : null}
-                  </tr>
+                    </Table.Cell>
+                    {canManage ? <Table.Cell>{k.revoked_at ? null : <RevokeMgmtKeyForm id={k.id} name={k.name} />}</Table.Cell> : null}
+                  </Table.Row>
                 ))}
-              </tbody>
-            </table>
+              </Table.Body>
+            </ConsoleTable>
           )}
         </div>
       )}
-    </section>
+    </Card>
   );
 }

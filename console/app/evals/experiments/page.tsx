@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Card } from '@heroui/react';
 import { ExperimentsDataTable } from '@/components/DataTables';
 import { ChartIcon } from '@/components/Icons';
 import { RouteButton } from '@/components/RouteButton';
@@ -34,7 +35,7 @@ export default async function ExperimentsPage({ searchParams }: { searchParams: 
     : {};
 
   return (
-    <>
+    <div className="heroui-quality-route">
       <PageHeader
         icon={<ChartIcon />}
         eyebrow="Evals"
@@ -44,7 +45,7 @@ export default async function ExperimentsPage({ searchParams }: { searchParams: 
       <EvalsNav current="/evals/experiments" />
 
       <div className="workspace-page">
-      <section className="panel panel-flush" style={{ marginBottom: 16 }} aria-labelledby="datasets-h">
+      <Card className="bindle-card-flush experiment-evidence-card" variant="default" aria-labelledby="datasets-h">
         <div className="section-title section-title-rich">
           <div className="section-title-copy">
             <div className="eyebrow">Step 1 · Evidence</div>
@@ -56,7 +57,7 @@ export default async function ExperimentsPage({ searchParams }: { searchParams: 
         {!datasets.ok ? <div style={{ padding: 18 }}><ApiErrorPanel error={datasets.error} /></div> : datasets.data.datasets.length === 0 ? (
           <div className="empty">Create a dataset before comparing versions.</div>
         ) : (
-          <nav className="chips" aria-label="Datasets" style={{ padding: '10px 18px 14px' }}>
+          <nav className="chips experiment-evidence-chips" aria-label="Datasets">
             {datasets.data.datasets.map((d) => (
               <Link key={d.id} href={`/evals/experiments?dataset=${d.id}`} className="chip" aria-current={d.id === selectedId ? 'true' : undefined}>
                 {d.name} · {formatCount(d.items)}
@@ -64,7 +65,7 @@ export default async function ExperimentsPage({ searchParams }: { searchParams: 
             ))}
           </nav>
         )}
-      </section>
+      </Card>
 
       {dataset ? (
         <>
@@ -86,7 +87,7 @@ export default async function ExperimentsPage({ searchParams }: { searchParams: 
             </div>
           </section>
 
-          <section className="panel experiment-builder" style={{ marginBottom: 16 }} aria-labelledby="run-h">
+          <Card className="experiment-builder" variant="default" style={{ marginBottom: 16 }} aria-labelledby="run-h">
             <div className="section-title section-title-rich">
               <div className="section-title-copy">
                 <div className="eyebrow">Step 2 · Compare</div>
@@ -120,9 +121,9 @@ export default async function ExperimentsPage({ searchParams }: { searchParams: 
                 </div>
               </>
             )}
-          </section>
+          </Card>
 
-          <section className="panel panel-flush" aria-labelledby="history-h">
+          <Card className="bindle-card-flush experiment-history-card" variant="default" aria-labelledby="history-h">
             <div className="section-title section-title-rich">
               <div className="section-title-copy">
                 <div className="eyebrow">Step 3 · Audit</div>
@@ -143,19 +144,19 @@ export default async function ExperimentsPage({ searchParams }: { searchParams: 
                   <strong>Decision history is temporarily unavailable.</strong>
                   <span className="sub">The comparison workspace is still available. Retry to load the stored release decisions.</span>
                 </div>
-                <a className="btn btn-secondary btn-sm" href={`/evals/experiments?dataset=${encodeURIComponent(selectedId)}`}>
+                <RouteButton variant="secondary" size="sm" href={`/evals/experiments?dataset=${encodeURIComponent(selectedId)}`}>
                   Retry
-                </a>
+                </RouteButton>
               </div>
             ) : !experiments || experiments.data.experiments.length === 0 ? (
               <div className="empty">No experiments recorded for this dataset.</div>
             ) : (
               <ExperimentsDataTable experiments={experiments.data.experiments} now={Date.now()} />
             )}
-          </section>
+          </Card>
         </>
       ) : null}
       </div>
-    </>
+    </div>
   );
 }

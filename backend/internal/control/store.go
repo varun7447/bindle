@@ -210,7 +210,13 @@ func (s *Store) CreateKey(ctx context.Context, tenant, userID, name string) (API
 	err := s.inTenant(ctx, tenant, func(tx *sql.Tx) error {
 		var err error
 		k, secret, err = insertKey(ctx, tx, tenant, userID, name)
-		return err
+		if err != nil {
+			return err
+		}
+		return appendAuditTx(ctx, tx, tenant, AuditEvent{
+			ActorID: userID, Action: "api_key.created", Resource: k.ID,
+			Metadata: map[string]any{"display_prefix": k.DisplayPrefix},
+		})
 	})
 	return k, secret, err
 }
@@ -265,7 +271,9 @@ func (s *Store) RevokeKey(ctx context.Context, tenant, keyID string) error {
 		if n, _ := res.RowsAffected(); n == 0 {
 			return ErrNotFound
 		}
-		return nil
+		return appendAuditTx(ctx, tx, tenant, AuditEvent{
+			Action: "api_key.revoked", Resource: keyID,
+		})
 	})
 }
 
@@ -292,7 +300,13 @@ func (s *Store) RotateKey(ctx context.Context, tenant, userID, keyID string, gra
 		}
 		_, err = tx.ExecContext(ctx, `UPDATE control.api_keys SET replaced_by = $3, expires_at = now() + $4 * interval '1 second'
 			WHERE tenant_id = $1 AND id = $2`, tenant, keyID, k.ID, int64(grace/time.Second))
-		return err
+		if err != nil {
+			return err
+		}
+		return appendAuditTx(ctx, tx, tenant, AuditEvent{
+			ActorID: userID, Action: "api_key.rotated", Resource: keyID,
+			Metadata: map[string]any{"replacement_id": k.ID},
+		})
 	})
 	return k, secret, err
 }

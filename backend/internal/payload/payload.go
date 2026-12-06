@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/bindle-ai/bindle/backend/internal/awsv4"
 )
@@ -25,6 +26,10 @@ type Store interface {
 	Put(ctx context.Context, key string, data []byte) error
 	// Get returns at most max bytes and whether the object was longer.
 	Get(ctx context.Context, key string, max int64) ([]byte, bool, error)
+	// DeleteBefore removes payload objects whose tenant-scoped date path is
+	// older than cutoff. Implementations must only inspect keys under the
+	// canonical tenants/<tenant>/<YYYY.MM.DD>/... layout.
+	DeleteBefore(ctx context.Context, cutoff time.Time) (int64, error)
 }
 
 // ErrNotFound means the object does not exist.
@@ -136,6 +141,42 @@ func (f *FileStore) Get(_ context.Context, key string, max int64) ([]byte, bool,
 	}
 	defer fh.Close()
 	return readCapped(fh, max)
+}
+
+// DeleteBefore removes canonical payload objects stored under tenant/date
+// directories older than cutoff. Unknown files and malformed paths are
+// ignored so local housekeeping cannot delete unrelated data.
+func (f *FileStore) DeleteBefore(_ context.Context, cutoff time.Time) (int64, error) {
+	var deleted int64
+	err := filepath.Walk(f.Dir, func(path string, info os.FileInfo, err error) error {
+		if err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				return nil
+			}
+			return err
+		}
+		if info.IsDir() {
+			return nil
+		}
+		rel, err := filepath.Rel(f.Dir, path)
+		if err != nil {
+			return err
+		}
+		parts := strings.Split(filepath.ToSlash(rel), "/")
+		if len(parts) < 4 || parts[0] != "tenants" {
+			return nil
+		}
+		day, err := time.Parse("2006.01.02", parts[2])
+		if err != nil || !day.Before(cutoff.UTC().Truncate(24*time.Hour)) {
+			return nil
+		}
+		if err := os.Remove(path); err != nil {
+			return err
+		}
+		deleted++
+		return nil
+	})
+	return deleted, err
 }
 
 func readCapped(r io.Reader, max int64) ([]byte, bool, error) {

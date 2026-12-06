@@ -48,6 +48,22 @@ func TestRenderAndRoleValidation(t *testing.T) {
 	}
 }
 
+func TestMigrationSetIncludesReleasePolicies(t *testing.T) {
+	files, err := migrationFiles()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, name := range files {
+		if name == "037_release_policies.sql" {
+			if i == 0 || files[i-1] >= name {
+				t.Fatalf("migration order is not strictly increasing around %q", name)
+			}
+			return
+		}
+	}
+	t.Fatal("release-policy migration is not embedded")
+}
+
 func TestCleanName(t *testing.T) {
 	if cleanName("  ") != "default" || len(cleanName(strings.Repeat("x", 500))) != maxKeyName {
 		t.Fatal("cleanName")
@@ -220,6 +236,47 @@ func TestIntegrationControlPlane(t *testing.T) {
 	}
 	if err := SeedKey(ctx, owner, "dev-tenant", "x", "short"); err == nil {
 		t.Fatal("bad seed key accepted")
+	}
+}
+
+func TestIntegrationGatewaySpendGuard(t *testing.T) {
+	ctx := context.Background()
+	owner, _, ingestDB := newTestDB(t)
+	if _, err := owner.ExecContext(ctx, `INSERT INTO control.tenants (id, name) VALUES ('tenant-a', 'Tenant A'), ('tenant-b', 'Tenant B')`); err != nil {
+		t.Fatalf("seed tenants: %v", err)
+	}
+	now := time.Date(2026, 12, 6, 12, 34, 56, 0, time.UTC)
+	guard := &GatewaySpendGuard{
+		DB:       ingestDB,
+		LimitUSD: 1,
+		Now:      func() time.Time { return now },
+	}
+
+	if err := guard.Allow(ctx, "tenant-a", "openai"); err != nil {
+		t.Fatalf("empty spend should allow: %v", err)
+	}
+	if err := guard.Record(ctx, "tenant-a", "openai", 0.75, true); err != nil {
+		t.Fatalf("record first spend: %v", err)
+	}
+	if err := guard.Allow(ctx, "tenant-a", "openai"); err != nil {
+		t.Fatalf("spend below limit should allow: %v", err)
+	}
+	if err := guard.Record(ctx, "tenant-a", "openai", 0.25, true); err != nil {
+		t.Fatalf("record second spend: %v", err)
+	}
+	if err := guard.Allow(ctx, "tenant-a", "openai"); !errors.Is(err, ErrGatewaySpendLimit) {
+		t.Fatalf("spend at limit should block: %v", err)
+	}
+
+	// Unknown pricing must not consume budget.
+	if err := guard.Record(ctx, "tenant-a", "openai", 100, false); err != nil {
+		t.Fatalf("unknown spend: %v", err)
+	}
+	if err := guard.Allow(ctx, "tenant-a", "anthropic"); err != nil {
+		t.Fatalf("provider budgets should be independent: %v", err)
+	}
+	if err := guard.Allow(ctx, "tenant-b", "openai"); err != nil {
+		t.Fatalf("tenant budgets should be independent: %v", err)
 	}
 }
 

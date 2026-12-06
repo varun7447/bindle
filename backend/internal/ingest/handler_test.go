@@ -3,6 +3,8 @@ package ingest
 import (
 	"bytes"
 	"compress/gzip"
+	"context"
+	"encoding/json"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -23,6 +25,24 @@ type capture struct {
 	mu    sync.Mutex
 	steps []model.Step
 	full  bool
+}
+
+type lifecycleCapture struct {
+	events []string
+}
+
+func (c *lifecycleCapture) RecordLifecycle(_ context.Context, _ string, traceID string, state string, reason, ref string) error {
+	c.events = append(c.events, traceID+"|"+state+"|"+reason+"|"+ref)
+	return nil
+}
+
+type approvalRequestCapture struct {
+	events []string
+}
+
+func (c *approvalRequestCapture) RecordApprovalRequest(_ context.Context, _ string, traceID, title, reason, ref string) error {
+	c.events = append(c.events, strings.Join([]string{traceID, title, reason, ref}, "|"))
+	return nil
 }
 
 func (c *capture) Submit(s []model.Step) error {
@@ -74,6 +94,22 @@ func TestAcceptsProtobufAndSetsTenantFromKey(t *testing.T) {
 	}
 	if len(c.steps) != 1 || c.steps[0].TenantID != "acme" || c.steps[0].Type != model.StepTool {
 		t.Fatalf("steps: %+v", c.steps)
+	}
+}
+
+func TestInternalStepsHandlerReplacesPayloadTenant(t *testing.T) {
+	c := &capture{}
+	keys, _ := auth.ParseEnv("bd_test_good=acme")
+	h := &InternalStepsHandler{Keys: keys, Out: c}
+	body, _ := json.Marshal(map[string]any{"steps": []model.Step{{
+		TenantID: "evil", TraceID: "trace", StepID: "step", Type: model.StepLLM,
+	}}})
+	req := httptest.NewRequest(http.MethodPost, "/v1/internal/steps", bytes.NewReader(body))
+	req.Header.Set("x-bindle-key", "bd_test_good")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusAccepted || len(c.steps) != 1 || c.steps[0].TenantID != "acme" {
+		t.Fatalf("status=%d steps=%+v", rec.Code, c.steps)
 	}
 }
 
@@ -131,6 +167,54 @@ func TestBadPayload(t *testing.T) {
 	rec := post(newHandler(&capture{}, 0), []byte{0x0a, 0xff}, map[string]string{"Authorization": "Bearer bd_test_good"})
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("want 400, got %d", rec.Code)
+	}
+}
+
+func TestLifecycleEventsAreForwardedAfterTraceAcceptance(t *testing.T) {
+	c := &capture{}
+	lc := &lifecycleCapture{}
+	h := newHandler(c, 0)
+	h.Lifecycle = lc
+	body := otlptest.Request(nil, "worker", otlptest.Span{
+		TraceID: "0af7651916cd43dd8448eb211c80319c",
+		SpanID:  "b7ad6b7169203331",
+		Name:    "wait for approval",
+		Events: []otlptest.Event{
+			{Name: "bindle.execution.lifecycle", Attrs: []otlptest.KV{
+				{Key: "bindle.lifecycle.state", Value: "waiting_for_approval"},
+				{Key: "bindle.lifecycle.reason", Value: "refund needs review"},
+				{Key: "bindle.lifecycle.ref", Value: "approval_123"},
+			}},
+		},
+	})
+	if rec := post(h, body, map[string]string{"Authorization": "Bearer bd_test_good"}); rec.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", rec.Code, rec.Body)
+	}
+	if len(lc.events) != 1 || !strings.Contains(lc.events[0], "|waiting_for_approval|refund needs review|approval_123") {
+		t.Fatalf("lifecycle events: %+v", lc.events)
+	}
+}
+
+func TestApprovalRequestsAreForwardedAfterTraceAcceptance(t *testing.T) {
+	c := &capture{}
+	ac := &approvalRequestCapture{}
+	h := newHandler(c, 0)
+	h.Approvals = ac
+	body := otlptest.Request(nil, "worker", otlptest.Span{
+		TraceID: "0af7651916cd43dd8448eb211c80319c",
+		SpanID:  "b7ad6b7169203331",
+		Name:    "request approval",
+		Events: []otlptest.Event{{Name: "bindle.execution.approval_requested", Attrs: []otlptest.KV{
+			{Key: "bindle.approval.title", Value: "Approve refund"},
+			{Key: "bindle.approval.reason", Value: "high value"},
+			{Key: "bindle.approval.ref", Value: "approval_123"},
+		}}},
+	})
+	if rec := post(h, body, map[string]string{"Authorization": "Bearer bd_test_good"}); rec.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", rec.Code, rec.Body)
+	}
+	if len(ac.events) != 1 || !strings.Contains(ac.events[0], "|Approve refund|high value|approval_123") {
+		t.Fatalf("approval events: %+v", ac.events)
 	}
 }
 

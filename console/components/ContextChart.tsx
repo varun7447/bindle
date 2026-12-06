@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
+import { Table } from '@heroui/react';
 import { formatCount, formatPercent } from '@/lib/format';
 import type { ContextCall } from '@/lib/context';
 
@@ -58,35 +59,36 @@ export function ContextChart({ calls, peak, traceId }: { calls: ContextCall[]; p
           ? `Call ${(hover ?? 0) + 1}${h.model ? ` · ${h.model}` : ''}: ${formatCount(h.input)} in (${h.input ? formatPercent(h.cached / h.input) : '0%'} cached) · ${formatCount(h.output)} out`
           : 'Hover a column for details; click to open the call.'}
       </div>
-      <details className="table-view">
-        <summary>Show as a table</summary>
-        <table>
-          <thead>
-            <tr>
-              <th>Call</th>
-              <th>Model</th>
-              <th className="num">Input</th>
-              <th className="num">Cached</th>
-              <th className="num">Output</th>
-            </tr>
-          </thead>
-          <tbody>
-            {calls.map((c, i) => (
-              <tr key={c.stepId}>
-                <td>
-                  <Link href={`/traces/${traceId}?step=${c.stepId}`} scroll={false}>
-                    {i + 1}. {c.name}
-                  </Link>
-                </td>
-                <td>{c.model}</td>
-                <td className="num">{formatCount(c.input)}</td>
-                <td className="num">{formatCount(c.cached)}</td>
-                <td className="num">{formatCount(c.output)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </details>
+      <div className="table-view">
+        <Table variant="secondary">
+          <Table.ScrollContainer>
+            <Table.Content aria-label="LLM context calls">
+              <Table.Header>
+                <Table.Column isRowHeader>Call</Table.Column>
+                <Table.Column>Model</Table.Column>
+                <Table.Column className="text-right">Input</Table.Column>
+                <Table.Column className="text-right">Cached</Table.Column>
+                <Table.Column className="text-right">Output</Table.Column>
+              </Table.Header>
+              <Table.Body>
+                {calls.map((c, i) => (
+                  <Table.Row key={c.stepId}>
+                    <Table.Cell>
+                      <Link href={`/traces/${traceId}?step=${c.stepId}`} scroll={false}>
+                        {i + 1}. {c.name}
+                      </Link>
+                    </Table.Cell>
+                    <Table.Cell>{c.model}</Table.Cell>
+                    <Table.Cell className="text-right">{formatCount(c.input)}</Table.Cell>
+                    <Table.Cell className="text-right">{formatCount(c.cached)}</Table.Cell>
+                    <Table.Cell className="text-right">{formatCount(c.output)}</Table.Cell>
+                  </Table.Row>
+                ))}
+              </Table.Body>
+            </Table.Content>
+          </Table.ScrollContainer>
+        </Table>
+      </div>
     </div>
   );
 }

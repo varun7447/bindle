@@ -8,6 +8,7 @@ import { QualityDialog } from '@/app/evals/Forms';
 import type { ReviewQueueItem } from '@/lib/evals';
 import { formatCost, formatDuration, formatRelative } from '@/lib/format';
 import { PromoteForm, ReviewForm } from './Forms';
+import { RouteButton } from '@/components/RouteButton';
 
 type DatasetOption = { id: string; name: string };
 
@@ -62,7 +63,7 @@ function ReviewDetails({ item, datasets, onClose }: { item: ReviewQueueItem; dat
             </div>
             {reviewCase.label ? <p><b>Label:</b> {reviewCase.label}</p> : null}
             {reviewCase.comment ? <p><b>Comment:</b> {reviewCase.comment}</p> : null}
-            <Link href={`/review/history/${reviewCase.id}`} className="btn btn-secondary btn-sm">View decision history</Link>
+            <RouteButton href={`/review/history/${reviewCase.id}`} variant="secondary" size="sm">View decision history</RouteButton>
           </div>
         )}
 
@@ -72,7 +73,7 @@ function ReviewDetails({ item, datasets, onClose }: { item: ReviewQueueItem; dat
               <b>Preserve this evidence</b>
               <span className="sub">Add the accepted run to a dataset for future evaluations.</span>
             </div>
-            {datasets.length > 0 ? <PromoteForm id={reviewCase.id} datasets={datasets} /> : <Link className="btn btn-secondary btn-sm" href="/evals/datasets">Create a dataset first</Link>}
+            {datasets.length > 0 ? <PromoteForm id={reviewCase.id} datasets={datasets} /> : <RouteButton variant="secondary" size="sm" href="/evals/datasets">Create a dataset first</RouteButton>}
           </div>
         ) : null}
       </div>
@@ -90,6 +91,8 @@ export function ReviewWorkspace({ cases, datasets }: { cases: ReviewQueueItem[];
         data={cases}
         rowKey={(item) => item.case.id}
         ariaLabel="Review cases"
+        showCollectionToolbar={false}
+        pageSize={10}
         columns={[
           {
             id: 'case',
@@ -97,10 +100,12 @@ export function ReviewWorkspace({ cases, datasets }: { cases: ReviewQueueItem[];
             accessor: (item) => caseTitle(item),
             width: 'minmax(260px, 1.7fr)',
             cell: (item) => (
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 className="review-table-case"
-                onClick={() => setSelectedId(item.case.id)}
+                onPress={() => setSelectedId(item.case.id)}
                 aria-haspopup="dialog"
                 aria-label={`Open ${caseTitle(item)} for review`}
               >
@@ -109,7 +114,7 @@ export function ReviewWorkspace({ cases, datasets }: { cases: ReviewQueueItem[];
                 <span className="review-table-case-meta">
                   {item.run.steps} steps · {formatDuration(item.run.duration_ms)} · {formatCost(item.run.cost_usd, !item.run.cost_known)}
                 </span>
-              </button>
+              </Button>
             ),
           },
           {

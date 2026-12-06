@@ -73,6 +73,7 @@ export function DatasetsDataTable({ datasets, now }: { datasets: Dataset[]; now:
       data={datasets}
       rowKey={(dataset) => dataset.id}
       ariaLabel="Datasets"
+      showCollectionToolbar={false}
       columns={[
         {
           id: 'dataset',

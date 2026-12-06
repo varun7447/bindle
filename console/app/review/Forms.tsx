@@ -1,7 +1,7 @@
 'use client';
 
 import { useActionState } from 'react';
-import { Button } from '@heroui/react';
+import { Button, Input, Label, ListBox, Radio, RadioGroup, Select, TextArea, TextField } from '@heroui/react';
 import type { ReviewActionState } from './actions';
 import { decideReviewAction, promoteReviewAction } from './actions';
 
@@ -13,33 +13,49 @@ export function ReviewForm({ id }: { id: string }) {
     <form action={action} className="review-form">
       <input type="hidden" name="id" value={id} />
       <fieldset>
-        <legend>Make a decision</legend>
-        <div className="review-decision-options">
-          <label className="review-decision-option review-decision-accepted">
-            <input type="radio" name="decision" value="accepted" defaultChecked />
-            <span><b>Accept</b><small>Real problem worth preserving</small></span>
-          </label>
-          <label className="review-decision-option review-decision-rejected">
-            <input type="radio" name="decision" value="rejected" />
-            <span><b>Reject</b><small>False positive or expected behavior</small></span>
-          </label>
-          <label className="review-decision-option review-decision-uncertain">
-            <input type="radio" name="decision" value="uncertain" />
-            <span><b>Uncertain</b><small>Needs more evidence</small></span>
-          </label>
-        </div>
+        <RadioGroup name="decision" defaultValue="accepted" variant="secondary" aria-label="Make a decision">
+          <Label>Make a decision</Label>
+          <Radio value="accepted" className="review-decision-option review-decision-accepted">
+            <Radio.Content>
+              <Radio.Control><Radio.Indicator /></Radio.Control>
+              <span><b>Accept</b><small>Real problem worth preserving</small></span>
+            </Radio.Content>
+          </Radio>
+          <Radio value="rejected" className="review-decision-option review-decision-rejected">
+            <Radio.Content>
+              <Radio.Control><Radio.Indicator /></Radio.Control>
+              <span><b>Reject</b><small>False positive or expected behavior</small></span>
+            </Radio.Content>
+          </Radio>
+          <Radio value="uncertain" className="review-decision-option review-decision-uncertain">
+            <Radio.Content>
+              <Radio.Control><Radio.Indicator /></Radio.Control>
+              <span><b>Uncertain</b><small>Needs more evidence</small></span>
+            </Radio.Content>
+          </Radio>
+        </RadioGroup>
       </fieldset>
       <div className="review-form-fields">
-        <label>Short label <input name="label" maxLength={120} placeholder="e.g. refund tool timed out" /></label>
-        <label>Business outcome
-          <select name="outcome_success" defaultValue="">
-            <option value="">Not adjudicated</option>
-            <option value="true">Successful</option>
-            <option value="false">Not successful</option>
-          </select>
-        </label>
+        <TextField name="label" maxLength={120} variant="secondary">
+          <Label>Short label</Label>
+          <Input placeholder="e.g. refund tool timed out" />
+        </TextField>
+        <Select name="outcome_success" defaultSelectedKey="none" variant="secondary">
+          <Label>Business outcome</Label>
+          <Select.Trigger><Select.Value /><Select.Indicator /></Select.Trigger>
+          <Select.Popover>
+            <ListBox>
+              <ListBox.Item id="none" textValue="Not adjudicated">Not adjudicated<ListBox.ItemIndicator /></ListBox.Item>
+              <ListBox.Item id="true" textValue="Successful">Successful<ListBox.ItemIndicator /></ListBox.Item>
+              <ListBox.Item id="false" textValue="Not successful">Not successful<ListBox.ItemIndicator /></ListBox.Item>
+            </ListBox>
+          </Select.Popover>
+        </Select>
       </div>
-      <label>Reviewer note <textarea name="comment" maxLength={1000} rows={3} placeholder="What did the evidence show?" /></label>
+      <TextField name="comment" maxLength={1000} variant="secondary">
+        <Label>Reviewer note</Label>
+        <TextArea rows={3} placeholder="What did the evidence show?" />
+      </TextField>
       <div className="review-form-footer">
         <span className="sub">This decision is preserved in the review history.</span>
         <Button type="submit" variant="primary" className="review-action-button" isDisabled={pending}>{pending ? 'Saving…' : 'Save decision'}</Button>
@@ -55,11 +71,20 @@ export function PromoteForm({ id, datasets }: { id: string; datasets: { id: stri
   return (
     <form action={action} className="review-promote-form">
       <input type="hidden" name="id" value={id} />
-      <label>Dataset
-        <select name="dataset_id" defaultValue={datasets[0]?.id}>
-          {datasets.map((dataset) => <option key={dataset.id} value={dataset.id}>{dataset.name}</option>)}
-        </select>
-      </label>
+      <Select name="dataset_id" defaultSelectedKey={datasets[0]?.id} variant="secondary">
+        <Label>Dataset</Label>
+        <Select.Trigger><Select.Value /><Select.Indicator /></Select.Trigger>
+        <Select.Popover>
+          <ListBox>
+            {datasets.map((dataset) => (
+              <ListBox.Item key={dataset.id} id={dataset.id} textValue={dataset.name}>
+                {dataset.name}
+                <ListBox.ItemIndicator />
+              </ListBox.Item>
+            ))}
+          </ListBox>
+        </Select.Popover>
+      </Select>
       <Button type="submit" size="sm" variant="primary" className="review-action-button" isDisabled={pending}>{pending ? 'Adding…' : 'Add to dataset'}</Button>
       {state.kind === 'error' ? <span className="sub" role="alert" style={{ color: 'var(--critical-text)' }}>{state.message}</span> : null}
       {state.kind === 'done' ? <span className="sub" role="status">✓ {state.message}</span> : null}

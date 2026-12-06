@@ -58,6 +58,17 @@ type Submitter interface {
 	Submit(steps []model.Step) error
 }
 
+// LifecycleSink receives validated lifecycle events after the trace batch has
+// been accepted. Implementations must be idempotent because OTLP exporters
+// retry batches.
+type LifecycleSink interface {
+	RecordLifecycle(ctx context.Context, tenant, traceID string, state string, reason, ref string) error
+}
+
+type ApprovalSink interface {
+	RecordApprovalRequest(ctx context.Context, tenant, traceID, title, reason, ref string) error
+}
+
 // PolicySource gives a tenant's remote SDK configuration.
 // Implemented by control.ConfigResolver.
 type PolicySource interface {
@@ -78,6 +89,8 @@ type Handler struct {
 	Normalizer   *normalize.Normalizer
 	Limiter      *ratelimit.Limiter
 	Out          Submitter
+	Lifecycle    LifecycleSink
+	Approvals    ApprovalSink
 	MaxBodyBytes int64
 	Log          *slog.Logger
 	// Logs makes this the /v1/logs handler: only evaluation events
@@ -163,6 +176,29 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.Log.Error("submit failed", "tenant", tenant, "err", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
+	}
+	if h.Lifecycle != nil {
+		for _, s := range spans {
+			for _, event := range normalize.LifecycleEvents(s) {
+				if err := h.Lifecycle.RecordLifecycle(r.Context(), tenant, event.TraceID, string(event.State), event.Reason, event.Ref); err != nil {
+					// The canonical trace was accepted; lifecycle persistence
+					// is best-effort here and can be retried from the trace.
+					h.Log.Warn("lifecycle event persistence failed", "tenant", tenant,
+						"trace_id", event.TraceID, "state", event.State, "err", err)
+				}
+			}
+		}
+	}
+	if h.Approvals != nil {
+		for _, s := range spans {
+			for _, event := range normalize.ApprovalRequestEvents(s) {
+				if err := h.Approvals.RecordApprovalRequest(r.Context(), tenant, event.TraceID,
+					event.Title, event.Reason, event.Ref); err != nil {
+					h.Log.Warn("approval request persistence failed", "tenant", tenant,
+						"trace_id", event.TraceID, "err", err)
+				}
+			}
+		}
 	}
 
 	// An empty Export*ServiceResponse means full success.

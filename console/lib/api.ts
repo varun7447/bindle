@@ -17,11 +17,12 @@ import type { AgentLimit, LimitsResponse } from './limits';
 import type { AWSPrice, ModelUsage, PriceOverride, PricesResponse } from './prices';
 import type { ToolHealth, VersionStats, VersionToolUsage } from './agents';
 import type { ReplayMatrixResponse, ReplayMatrixVariant, ReplayMessage, ReplayResponse } from './replay';
-import type { AgentChecks, Dataset, DatasetItem, EpisodePack, EvalRun, EvaluatorCalibration, Experiment, ExperimentApproval, ReviewQueueItem, ReviewStats, Scorer, StoredReleaseAttestation } from './evals';
+import type { AgentChecks, Dataset, DatasetItem, EpisodePack, EvalRun, EvaluatorCalibration, Experiment, ExperimentApproval, PolicyProfile, ReleasePolicy, ReleasePolicyEvaluation, ReleasePolicyException, ReviewQueueItem, ReviewStats, Scorer, StoredReleaseAttestation } from './evals';
 import { type Economics, type ProblemSource, type SuggestionsResponse, problemParams } from './outcomes';
 import type { Session, SessionDetail } from './sessions';
 import type { SearchHit } from './search';
-import type { TraceLink } from './links';
+import type { TraceGraph, TraceLink } from './links';
+import type { ExecutionLifecycleResponse } from './lifecycle';
 import type { LessonsResponse, Reviewers, VaultNote, VaultResponse } from './learning';
 import type { Proof, Release, Rollback, ShipSettings } from './shipping';
 import type {
@@ -123,6 +124,7 @@ const RULE_ID = /^ar_[0-9a-f]{20}$/;
 const SCORER_ID = /^sc_[0-9a-f]{20}$/;
 const DATASET_ID = /^ds_[0-9a-f]{20}$/;
 const EXPERIMENT_ID = /^ex_[0-9a-f]{20}$/;
+const RELEASE_POLICY_ID = /^pol_[0-9a-f]{20}$/;
 const PROOF_ID = /^proof_[0-9a-f]{20}$/;
 const CHANNEL_ID = /^ch_[0-9a-f]{20}$/;
 const CHANNEL_TEST_ID = /^ct_[0-9a-f]{20}$/;
@@ -155,6 +157,14 @@ export const api = {
   traceLinks: async (id: string) => {
     if (!isTraceId(id)) throw new ApiError(400, 'bad_request', 'Invalid trace ID');
     return get<{ links: TraceLink[] }>(`/api/traces/${id}/links`);
+  },
+  traceGraph: async (id: string) => {
+    if (!isTraceId(id)) throw new ApiError(400, 'bad_request', 'Invalid trace ID');
+    return get<TraceGraph>(`/api/traces/${id}/graph`);
+  },
+  traceLifecycle: async (id: string) => {
+    if (!isTraceId(id)) throw new ApiError(400, 'bad_request', 'Invalid trace ID');
+    return get<ExecutionLifecycleResponse>(`/api/traces/${id}/lifecycle`);
   },
   runStop: async (id: string) => {
     if (!isTraceId(id)) throw new ApiError(400, 'bad_request', 'Invalid trace ID');
@@ -233,6 +243,17 @@ export const api = {
   createScorer: (s: Omit<Scorer, 'id' | 'created_at'>) => post<Scorer>('/api/scorers', s),
   updateScorer: async (id: string, s: Omit<Scorer, 'id' | 'created_at' | 'kind'>) => put<Scorer>(`/api/scorers/${checked(id, SCORER_ID, 'check')}`, s),
   deleteScorer: async (id: string) => del(`/api/scorers/${checked(id, SCORER_ID, 'check')}`),
+  releasePolicies: () => get<{ policies: ReleasePolicy[] }>('/api/release-policies'),
+  createReleasePolicy: (body: Omit<ReleasePolicy, 'id' | 'created_at' | 'created_by'>) => post<{ policy: ReleasePolicy }>('/api/release-policies', body),
+  releasePolicy: async (id: string) => get<{ policy: ReleasePolicy; exceptions: ReleasePolicyException[] }>(`/api/release-policies/${checked(id, RELEASE_POLICY_ID, 'release policy')}`),
+  releasePolicyProfile: async (id: string) => get<PolicyProfile>(`/api/release-policies/${checked(id, RELEASE_POLICY_ID, 'release policy')}/profile`),
+  addReleasePolicyException: async (id: string, body: { scope: string; reason: string; expires_at: string }) =>
+    post<{ exception: ReleasePolicyException }>(`/api/release-policies/${checked(id, RELEASE_POLICY_ID, 'release policy')}/exceptions`, body),
+  evaluateReleasePolicy: async (id: string, body: { proof_id: string; exception_id?: string }) =>
+    post<ReleasePolicyEvaluation>(
+      `/api/release-policies/${checked(id, RELEASE_POLICY_ID, 'release policy')}/evaluate`,
+      body,
+    ),
   datasets: () => get<{ datasets: Dataset[] }>('/api/datasets'),
   createDataset: (name: string, description: string) => post<Dataset>('/api/datasets', { name, description }),
   createDatasetFromIncident: (incidentId: string, name?: string) =>

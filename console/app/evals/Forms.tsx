@@ -1,9 +1,10 @@
 'use client';
 
 import { useActionState, useEffect, useState, type ReactNode } from 'react';
-import { Button, Modal } from '@heroui/react';
+import { Button, Checkbox, FieldError, Form, Input, Label, ListBox, Modal, Select, TextField } from '@heroui/react';
 import { KINDS } from '@/lib/evals';
 import { LayersIcon } from '@/components/Icons';
+import { RouteButton } from '@/components/RouteButton';
 import type { Suggestion } from '@/lib/outcomes';
 import {
   type EvalActionState,
@@ -15,7 +16,6 @@ import {
   createDatasetAction,
   createScorerAction,
   datasetAction,
-  scorerAction,
   updateScorerAction,
 } from './actions';
 
@@ -38,32 +38,49 @@ export function QualityDialog({
   eyebrow,
   title,
   description,
+  trigger,
+  isOpen = true,
   onClose,
   children,
 }: {
   eyebrow: string;
   title: string;
   description: string;
-  onClose: () => void;
+  trigger?: ReactNode;
+  isOpen?: boolean;
+  onClose?: () => void;
   children: ReactNode;
 }) {
-  return (
-    <Modal.Backdrop isOpen isDismissable variant="opaque" onOpenChange={(open) => { if (!open) onClose(); }}>
+  const content = (
+    <Modal.Backdrop
+      isOpen={trigger ? undefined : isOpen}
+      isDismissable={!trigger}
+      variant="opaque"
+    >
       <Modal.Container size="lg" scroll="inside">
         <Modal.Dialog aria-labelledby="quality-dialog-title">
-          <Modal.Header>
-            <div>
-              <span className="review-section-label">{eyebrow}</span>
-              <Modal.Heading id="quality-dialog-title">{title}</Modal.Heading>
-              <p>{description}</p>
-            </div>
-            <Modal.CloseTrigger aria-label="Close dialog">Close</Modal.CloseTrigger>
+          <Modal.Header className="quality-dialog-header">
+            <span className="review-section-label">{eyebrow}</span>
+            <Modal.Heading id="quality-dialog-title">{title}</Modal.Heading>
+            <p className="quality-dialog-description">{description}</p>
+            {trigger ? (
+              <Button slot="close" variant="tertiary" size="sm" className="quality-action-button" aria-label="Close dialog">
+                Close
+              </Button>
+            ) : (
+              <Button type="button" variant="tertiary" size="sm" className="quality-action-button" aria-label="Close dialog" onPress={() => onClose?.()}>
+                Close
+              </Button>
+            )}
           </Modal.Header>
-          <Modal.Body>{children}</Modal.Body>
+          <Modal.Body className="quality-dialog-content">
+            <div className="quality-dialog-form">{children}</div>
+          </Modal.Body>
         </Modal.Dialog>
       </Modal.Container>
     </Modal.Backdrop>
   );
+  return trigger ? <Modal>{trigger}{content}</Modal> : content;
 }
 
 export function NewCheckForm({ agents }: { agents: string[] }) {
@@ -71,63 +88,93 @@ export function NewCheckForm({ agents }: { agents: string[] }) {
   const [kind, setKind] = useState('contains');
   const k = KINDS[kind]!;
   return (
-    <form action={action} className="eval-form">
+    <Form
+      className="quality-check-form"
+      render={(props) => <form {...props} data-form="new-check" />}
+      validationBehavior="native"
+      onSubmit={(event) => {
+        event.preventDefault();
+        action(new FormData(event.currentTarget));
+      }}
+    >
       <datalist id="eval-agents">
         {agents.map((a) => (
           <option key={a} value={a} />
         ))}
       </datalist>
-      <label>
-        Name <input name="name" required maxLength={80} placeholder="e.g. mentions the refund" />
-      </label>
-      <label>
-        Check{' '}
-        <select name="kind" value={kind} onChange={(e) => setKind(e.target.value)}>
-          {Object.entries(KINDS).map(([v, info]) => (
-            <option key={v} value={v}>
-              {info.label}
-            </option>
-          ))}
-        </select>
-      </label>
+      <TextField name="name" isRequired>
+        <Label>Name</Label>
+        <Input maxLength={80} placeholder="e.g. mentions the refund" variant="secondary" />
+        <FieldError />
+      </TextField>
+      <Select name="kind" selectedKey={kind} onSelectionChange={(key) => setKind(String(key))} variant="secondary">
+        <Label>Check</Label>
+        <Select.Trigger>
+          <Select.Value />
+          <Select.Indicator />
+        </Select.Trigger>
+        <Select.Popover className="quality-select-popover">
+          <ListBox>
+            {Object.entries(KINDS).map(([v, info]) => (
+              <ListBox.Item key={v} id={v} textValue={info.label}>
+                {info.label}
+                <ListBox.ItemIndicator />
+              </ListBox.Item>
+            ))}
+          </ListBox>
+        </Select.Popover>
+      </Select>
       {k.input === 'text' || k.input === 'pattern' || k.input === 'tool' ? (
-        <label>
-          {k.input === 'tool' ? 'Tool' : k.input === 'pattern' ? 'Pattern (RE2)' : 'Text'}{' '}
-          <input name="value" required maxLength={500} spellCheck={false} className={k.input === 'pattern' ? 'mono' : undefined} />
-        </label>
+        <TextField name="value" isRequired>
+          <Label>{k.input === 'tool' ? 'Tool' : k.input === 'pattern' ? 'Pattern (RE2)' : 'Text'}</Label>
+          <Input maxLength={500} spellCheck={false} className={k.input === 'pattern' ? 'mono' : undefined} variant="secondary" />
+          <FieldError />
+        </TextField>
       ) : null}
       {k.input === 'number' ? (
-        <label>
-          Limit ({k.unit}) <input name="number" required inputMode="decimal" style={{ width: 100 }} />
-        </label>
+        <TextField name="number" isRequired className="quality-number-field">
+          <Label>Limit ({k.unit})</Label>
+          <Input inputMode="decimal" variant="secondary" />
+          <FieldError />
+        </TextField>
       ) : null}
       {k.input === 'text' || k.input === 'pattern' ? (
-        <label className="inline">
-          <input type="checkbox" name="case_sensitive" /> Case-sensitive
-        </label>
+        <Checkbox name="case_sensitive" variant="secondary">
+          <Checkbox.Content>
+            <Checkbox.Control>
+              <Checkbox.Indicator />
+            </Checkbox.Control>
+            Case-sensitive
+          </Checkbox.Content>
+        </Checkbox>
       ) : null}
-      <label>
-        Agent <input name="agent" list="eval-agents" placeholder="all agents" style={{ width: 150 }} />
-      </label>
+      <TextField name="agent" className="quality-agent-field">
+        <Label>Agent</Label>
+        <Input list="eval-agents" placeholder="all agents" variant="secondary" />
+      </TextField>
       <Button type="submit" variant="primary" className="quality-action-button" isDisabled={pending}>
         {pending ? 'Adding…' : 'Add check'}
       </Button>
       <Status state={state} />
-    </form>
+    </Form>
   );
 }
 
-export function NewCheckDialog({ agents, onClose }: { agents: string[]; onClose: () => void }) {
+export function NewCheckDialog({
+  agents,
+  trigger,
+}: {
+  agents: string[];
+  trigger: ReactNode;
+}) {
   return (
     <QualityDialog
       eyebrow="New check"
       title="Define a quality rule"
       description="Create a deterministic rule that can grade preserved runs."
-      onClose={onClose}
+      trigger={trigger}
     >
-      <div className="quality-dialog-form">
-        <NewCheckForm agents={agents} />
-      </div>
+      <NewCheckForm agents={agents} />
     </QualityDialog>
   );
 }
@@ -140,9 +187,7 @@ export function EditCheckDialog({ scorer, agents, onClose }: { scorer: import('@
       description="Changes apply to future evaluations and do not rewrite existing results."
       onClose={onClose}
     >
-      <div className="quality-dialog-form">
-        <EditCheckForm scorer={scorer} agents={agents} />
-      </div>
+      <EditCheckForm scorer={scorer} agents={agents} />
     </QualityDialog>
   );
 }
@@ -157,85 +202,61 @@ export function EditCheckForm({ scorer, agents }: { scorer: import('@/lib/evals'
       <datalist id={`edit-eval-agents-${scorer.id}`}>
         {agents.map((a) => <option key={a} value={a} />)}
       </datalist>
-      <label>
-        Name <input name="name" required maxLength={80} defaultValue={scorer.name} />
-      </label>
+      <TextField name="name" isRequired defaultValue={scorer.name}>
+        <Label>Name</Label>
+        <Input maxLength={80} variant="secondary" />
+      </TextField>
       {k.input === 'text' || k.input === 'pattern' || k.input === 'tool' ? (
-        <label>
-          {k.input === 'tool' ? 'Tool' : k.input === 'pattern' ? 'Pattern (RE2)' : 'Text'}{' '}
-          <input name="value" required maxLength={500} defaultValue={scorer.value} spellCheck={false} className={k.input === 'pattern' ? 'mono' : undefined} />
-        </label>
+        <TextField name="value" isRequired defaultValue={scorer.value}>
+          <Label>{k.input === 'tool' ? 'Tool' : k.input === 'pattern' ? 'Pattern (RE2)' : 'Text'}</Label>
+          <Input maxLength={500} spellCheck={false} className={k.input === 'pattern' ? 'mono' : undefined} variant="secondary" />
+        </TextField>
       ) : null}
       {k.input === 'number' ? (
-        <label>
-          Limit ({k.unit}) <input name="number" required inputMode="decimal" defaultValue={scorer.number} style={{ width: 100 }} />
-        </label>
+        <TextField name="number" isRequired defaultValue={String(scorer.number)} className="quality-number-field">
+          <Label>Limit ({k.unit})</Label>
+          <Input inputMode="decimal" variant="secondary" />
+        </TextField>
       ) : null}
       {k.input === 'text' || k.input === 'pattern' ? (
-        <label className="inline">
-          <input type="checkbox" name="case_sensitive" defaultChecked={scorer.case_sensitive} /> Case-sensitive
-        </label>
+        <Checkbox name="case_sensitive" variant="primary" className="check-form-checkbox" defaultSelected={scorer.case_sensitive}>
+          <Checkbox.Content>
+            <Checkbox.Control>
+              <Checkbox.Indicator />
+            </Checkbox.Control>
+            Case-sensitive
+          </Checkbox.Content>
+        </Checkbox>
       ) : null}
-      <label>
-        Agent <input name="agent" list={`edit-eval-agents-${scorer.id}`} defaultValue={scorer.agent} placeholder="all agents" style={{ width: 150 }} />
-      </label>
-      <label className="inline">
-        <input type="checkbox" name="enabled" defaultChecked={scorer.enabled} /> Enabled
-      </label>
+      <TextField name="agent" defaultValue={scorer.agent} className="quality-agent-field">
+        <Label>Agent</Label>
+        <Input list={`edit-eval-agents-${scorer.id}`} placeholder="all agents" variant="secondary" />
+      </TextField>
+      <Checkbox name="enabled" variant="primary" className="check-form-checkbox" defaultSelected={scorer.enabled}>
+        <Checkbox.Content>
+          <Checkbox.Control>
+            <Checkbox.Indicator />
+          </Checkbox.Control>
+          Enabled
+        </Checkbox.Content>
+      </Checkbox>
       <Button type="submit" name="op" value="update" variant="primary" className="quality-action-button" isDisabled={pending}>
         {pending ? 'Saving…' : 'Save changes'}
-      </Button>
-      <Button
-        type="submit"
-        name="op"
-        value="delete"
-        variant="danger"
-        className="quality-action-button"
-        isDisabled={pending}
-        onClick={(event) => {
-          if (!window.confirm(`Delete “${scorer.name}”?`)) event.preventDefault();
-        }}
-      >
-        Delete check
       </Button>
       <Status state={state} />
     </form>
   );
 }
 
-export function CheckButtons({
-  id,
-  enabled,
-  canEdit,
+export function BulkCheckActions({
+  ids,
+  onClear,
   onEdit,
 }: {
-  id: string;
-  enabled: boolean;
-  canEdit: boolean;
+  ids: string[];
+  onClear: () => void;
   onEdit?: () => void;
 }) {
-  const [state, action, pending] = useActionState(scorerAction, idle);
-  if (!canEdit) return null;
-  return (
-    <form action={action} className="check-row-actions">
-      <input type="hidden" name="id" value={id} />
-      {onEdit ? (
-        <Button type="button" variant="secondary" size="sm" onPress={onEdit}>
-          Edit
-        </Button>
-      ) : null}
-      <Button type="submit" name="op" value="toggle" variant="secondary" size="sm" isDisabled={pending}>
-        {enabled ? 'Disable' : 'Enable'}
-      </Button>
-      <Button type="submit" name="op" value="delete" variant="danger-soft" size="sm" isDisabled={pending} aria-label="Delete check">
-        Delete
-      </Button>
-      {state.kind === 'error' ? <Status state={state} /> : null}
-    </form>
-  );
-}
-
-export function BulkCheckActions({ ids, onClear }: { ids: string[]; onClear: () => void }) {
   const [state, action, pending] = useActionState(bulkScorerAction, idle);
   const completed = state.kind === 'done';
 
@@ -247,18 +268,18 @@ export function BulkCheckActions({ ids, onClear }: { ids: string[]; onClear: () 
     <form action={action} className="check-bulk-actions">
       {ids.map((id) => <input key={id} type="hidden" name="id" value={id} />)}
       <span className="check-selection-count">{ids.length} selected</span>
-      <Button type="submit" name="op" value="enable" variant="secondary" size="sm" isDisabled={pending}>
-        Enable
-      </Button>
-      <Button type="submit" name="op" value="disable" variant="secondary" size="sm" isDisabled={pending}>
-        Disable
-      </Button>
+      {onEdit ? (
+        <Button type="button" variant="secondary" size="sm" className="quality-action-button" onPress={onEdit} isDisabled={pending}>
+          Edit
+        </Button>
+      ) : null}
       <Button
         type="submit"
         name="op"
         value="delete"
         variant="danger-soft"
         size="sm"
+        className="quality-action-button"
         isDisabled={pending}
         onClick={(event) => {
           if (!window.confirm(`Delete ${ids.length} selected checks?`)) event.preventDefault();
@@ -267,7 +288,7 @@ export function BulkCheckActions({ ids, onClear }: { ids: string[]; onClear: () 
         Delete
       </Button>
       {state.kind === 'error' ? <Status state={state} /> : null}
-      <Button type="button" variant="tertiary" size="sm" onPress={onClear} isDisabled={pending}>
+      <Button type="button" variant="tertiary" size="sm" className="quality-action-button" onPress={onClear} isDisabled={pending}>
         Clear
       </Button>
     </form>
@@ -276,54 +297,50 @@ export function BulkCheckActions({ ids, onClear }: { ids: string[]; onClear: () 
 
 export function NewDatasetForm({ empty = false, placement = 'section' }: { empty?: boolean; placement?: 'section' | 'header' }) {
   const [state, action, pending] = useActionState(createDatasetAction, idle);
-  const [open, setOpen] = useState(false);
+  const trigger = empty ? (
+    <div className="quality-empty-action">
+      <div>
+        <span className="review-section-label">No datasets configured</span>
+        <h3>Preserve evidence for repeatable evaluation.</h3>
+        <p>Create a named collection, or start from a production failure.</p>
+      </div>
+      <Button type="button" variant="primary" className="quality-action-button">Create dataset</Button>
+    </div>
+  ) : placement === 'header' ? (
+    <Button type="button" variant="primary" size="sm" className="quality-action-button">Create dataset</Button>
+  ) : (
+    <div className="quality-addbar">
+      <div>
+        <strong>Create another dataset</strong>
+        <span className="sub">Keep a durable set of runs for checks and comparisons.</span>
+      </div>
+      <Button type="button" variant="secondary" className="quality-action-button">Create dataset</Button>
+    </div>
+  );
   return (
-    <>
-      {empty ? (
-        <div className="quality-empty-action">
-          <div>
-            <span className="review-section-label">No datasets configured</span>
-            <h3>Preserve evidence for repeatable evaluation.</h3>
-            <p>Create a named collection, or start from a production failure.</p>
-          </div>
-          <Button type="button" variant="primary" className="quality-action-button" onPress={() => setOpen(true)}>Create dataset</Button>
+    <QualityDialog
+      eyebrow="Preserved evidence"
+      title="Create a dataset"
+      description="Give the collection a name now; you can add runs from the dataset or from a failure later."
+      trigger={trigger}
+    >
+      <form action={action} className="quality-dialog-form">
+        <TextField name="name" isRequired>
+          <Label>Name</Label>
+          <Input maxLength={80} placeholder="e.g. refund regressions" variant="secondary" />
+        </TextField>
+        <TextField name="description">
+          <Label>Description</Label>
+          <Input maxLength={500} placeholder="Optional context for this collection" variant="secondary" />
+        </TextField>
+        <div className="quality-dialog-actions">
+          <Button type="submit" variant="primary" className="quality-action-button" isDisabled={pending}>
+            {pending ? 'Creating…' : 'Create dataset'}
+          </Button>
         </div>
-      ) : placement === 'header' ? (
-        <Button type="button" variant="primary" size="sm" className="quality-action-button" onPress={() => setOpen(true)}>Create dataset</Button>
-      ) : (
-        <div className="quality-addbar">
-          <div>
-            <strong>Create another dataset</strong>
-            <span className="sub">Keep a durable set of runs for checks and comparisons.</span>
-          </div>
-          <Button type="button" variant="secondary" className="quality-action-button" onPress={() => setOpen(true)}>Create dataset</Button>
-        </div>
-      )}
-      {open ? (
-        <QualityDialog
-          eyebrow="Preserved evidence"
-          title="Create a dataset"
-          description="Give the collection a name now; you can add runs from the dataset or from a failure later."
-          onClose={() => setOpen(false)}
-        >
-          <form action={action} className="quality-dialog-form">
-            <label>
-              Name <input name="name" required maxLength={80} placeholder="e.g. refund regressions" />
-            </label>
-            <label>
-              Description <input name="description" maxLength={500} placeholder="Optional context for this collection" />
-            </label>
-            <div className="quality-dialog-actions">
-              <Button type="button" variant="secondary" className="quality-action-button" onPress={() => setOpen(false)}>Cancel</Button>
-              <Button type="submit" variant="primary" className="quality-action-button" isDisabled={pending}>
-                {pending ? 'Creating…' : 'Create dataset'}
-              </Button>
-            </div>
-            <Status state={state} />
-          </form>
-        </QualityDialog>
-      ) : null}
-    </>
+        <Status state={state} />
+      </form>
+    </QualityDialog>
   );
 }
 
@@ -351,17 +368,17 @@ export function AddRunsForm({
             <h3>Add preserved runs to make this evidence useful.</h3>
             <p>Filter recent runs by agent and outcome, then keep the cases you want to re-check.</p>
           </div>
-          <button type="button" className="btn btn-primary" onClick={() => setOpen(true)}>Add runs</button>
+          <Button type="button" variant="primary" onPress={() => setOpen(true)}>Add runs</Button>
         </div>
       ) : placement === 'header' || placement === 'button' ? (
-        <button type="button" className={`btn ${placement === 'header' ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'}`} onClick={() => setOpen(true)}>{buttonLabel}</button>
+        <Button type="button" size="sm" variant={placement === 'header' ? 'primary' : 'secondary'} onPress={() => setOpen(true)}>{buttonLabel}</Button>
       ) : (
         <div className="quality-addbar">
           <div>
             <strong>Add more runs</strong>
             <span className="sub">Bring another slice of production evidence into this dataset.</span>
           </div>
-          <button type="button" className="btn btn-secondary" onClick={() => setOpen(true)}>Add runs</button>
+          <Button type="button" variant="secondary" onPress={() => setOpen(true)}>Add runs</Button>
         </div>
       )}
       {open ? (
@@ -374,39 +391,42 @@ export function AddRunsForm({
           <form action={action} className="quality-dialog-form">
             <input type="hidden" name="dataset_id" value={datasetId} />
             <div className="quality-dialog-grid">
-              <label>
-                Agent
-                <select name="agent" defaultValue="">
-                  <option value="">Any agent</option>
-                  {agents.map((a) => <option key={a} value={a}>{a}</option>)}
-                </select>
-              </label>
-              <label>
-                Run outcome
-                <select name="status" defaultValue="">
-                  <option value="">All runs</option>
-                  <option value="failed">Failed</option>
-                  <option value="ok">Succeeded</option>
-                </select>
-              </label>
-              <label>
-                Lookback
-                <select name="range" defaultValue="7d">
-                  <option value="24h">24 hours</option>
-                  <option value="7d">7 days</option>
-                  <option value="30d">30 days</option>
-                </select>
-              </label>
-              <label>
-                Maximum runs
-                <input name="limit" inputMode="numeric" defaultValue="20" />
-              </label>
+              <Select name="agent" defaultSelectedKey="" variant="secondary">
+                <Label>Agent</Label>
+                <Select.Trigger><Select.Value /><Select.Indicator /></Select.Trigger>
+                <Select.Popover><ListBox>
+                  <ListBox.Item id="" textValue="Any agent">Any agent<ListBox.ItemIndicator /></ListBox.Item>
+                  {agents.map((a) => <ListBox.Item key={a} id={a} textValue={a}>{a}<ListBox.ItemIndicator /></ListBox.Item>)}
+                </ListBox></Select.Popover>
+              </Select>
+              <Select name="status" defaultSelectedKey="" variant="secondary">
+                <Label>Run outcome</Label>
+                <Select.Trigger><Select.Value /><Select.Indicator /></Select.Trigger>
+                <Select.Popover><ListBox>
+                  <ListBox.Item id="" textValue="All runs">All runs<ListBox.ItemIndicator /></ListBox.Item>
+                  <ListBox.Item id="failed" textValue="Failed">Failed<ListBox.ItemIndicator /></ListBox.Item>
+                  <ListBox.Item id="ok" textValue="Succeeded">Succeeded<ListBox.ItemIndicator /></ListBox.Item>
+                </ListBox></Select.Popover>
+              </Select>
+              <Select name="range" defaultSelectedKey="7d" variant="secondary">
+                <Label>Lookback</Label>
+                <Select.Trigger><Select.Value /><Select.Indicator /></Select.Trigger>
+                <Select.Popover><ListBox>
+                  <ListBox.Item id="24h" textValue="24 hours">24 hours<ListBox.ItemIndicator /></ListBox.Item>
+                  <ListBox.Item id="7d" textValue="7 days">7 days<ListBox.ItemIndicator /></ListBox.Item>
+                  <ListBox.Item id="30d" textValue="30 days">30 days<ListBox.ItemIndicator /></ListBox.Item>
+                </ListBox></Select.Popover>
+              </Select>
+              <TextField name="limit" defaultValue="20" className="quality-number-field">
+                <Label>Maximum runs</Label>
+                <Input inputMode="numeric" variant="secondary" />
+              </TextField>
             </div>
             <div className="quality-dialog-actions">
-              <button type="button" className="btn btn-secondary" onClick={() => setOpen(false)}>Cancel</button>
-              <button type="submit" className="btn btn-primary" disabled={pending}>
+              <Button type="button" variant="secondary" onPress={() => setOpen(false)}>Cancel</Button>
+              <Button type="submit" variant="primary" isDisabled={pending}>
                 {pending ? 'Adding…' : 'Add runs'}
-              </button>
+              </Button>
             </div>
             <Status state={state} />
           </form>
@@ -421,37 +441,33 @@ export function DatasetButtons({ datasetId, status, canDelete }: { datasetId: st
   return (
     <form action={action} className="dataset-actions">
       <input type="hidden" name="dataset_id" value={datasetId} />
-      <button type="submit" name="op" value="evaluate" className="btn btn-primary" disabled={pending}>
+      <Button type="submit" name="op" value="evaluate" variant="primary" isDisabled={pending}>
         {pending ? 'Running…' : 'Evaluate'}
-      </button>
-      <a className="btn btn-secondary btn-sm" href={`/evals/experiments?dataset=${datasetId}`}>
+      </Button>
+      <RouteButton variant="secondary" size="sm" href={`/evals/experiments?dataset=${datasetId}`}>
         Compare
-      </a>
-      <details className="action-menu">
-        <summary className="btn btn-sm">More actions</summary>
-        <div className="action-menu-panel">
-          <a className="btn btn-sm" href={`/console-api/datasets/${datasetId}/export`}>
-            Export JSONL
-          </a>
-          <label className="sub action-menu-field">
-            Status
-            <select name="status" defaultValue={status} aria-label="Dataset status">
-              <option value="collecting">Collecting</option>
-              <option value="ready">Ready for evaluation</option>
-              <option value="baseline">Baseline</option>
-              <option value="archived">Archived</option>
-            </select>
-          </label>
-          <button type="submit" name="op" value="set_status" className="btn btn-sm btn-secondary" disabled={pending}>
-            Save status
-          </button>
-          {canDelete ? (
-            <button type="submit" name="op" value="delete" className="btn btn-sm btn-danger" disabled={pending}>
-              Delete dataset
-            </button>
-          ) : null}
-        </div>
-      </details>
+      </RouteButton>
+      <RouteButton variant="secondary" size="sm" href={`/console-api/datasets/${datasetId}/export`}>
+        Export JSONL
+      </RouteButton>
+      <Select className="dataset-status-select" name="status" defaultSelectedKey={status} aria-label="Dataset status" variant="secondary">
+        <Label>Status</Label>
+        <Select.Trigger><Select.Value /><Select.Indicator /></Select.Trigger>
+        <Select.Popover><ListBox>
+          <ListBox.Item id="collecting" textValue="Collecting">Collecting<ListBox.ItemIndicator /></ListBox.Item>
+          <ListBox.Item id="ready" textValue="Ready for evaluation">Ready for evaluation<ListBox.ItemIndicator /></ListBox.Item>
+          <ListBox.Item id="baseline" textValue="Baseline">Baseline<ListBox.ItemIndicator /></ListBox.Item>
+          <ListBox.Item id="archived" textValue="Archived">Archived<ListBox.ItemIndicator /></ListBox.Item>
+        </ListBox></Select.Popover>
+      </Select>
+      <Button type="submit" name="op" value="set_status" variant="secondary" size="sm" isDisabled={pending}>
+        Save status
+      </Button>
+      {canDelete ? (
+        <Button type="submit" name="op" value="delete" variant="danger" size="sm" isDisabled={pending}>
+          Delete dataset
+        </Button>
+      ) : null}
       <Status state={state} />
     </form>
   );
@@ -463,9 +479,9 @@ export function RemoveItemButton({ datasetId, traceId }: { datasetId: string; tr
     <form action={action}>
       <input type="hidden" name="dataset_id" value={datasetId} />
       <input type="hidden" name="trace_id" value={traceId} />
-      <button type="submit" name="op" value="remove" className="btn btn-sm" disabled={pending} aria-label="Remove from dataset">
+      <Button type="submit" name="op" value="remove" variant="secondary" size="sm" isDisabled={pending} aria-label="Remove from dataset">
         ✕
-      </button>
+      </Button>
       {state.kind === 'error' ? <Status state={state} /> : null}
     </form>
   );
@@ -477,13 +493,20 @@ export function AddToDataset({ traceId, datasets }: { traceId: string; datasets:
   return (
     <form action={action} className="run-dataset-action">
       <input type="hidden" name="trace_id" value={traceId} />
-      <select name="dataset_id" aria-label="Dataset" defaultValue={datasets[0]!.id}>
-        {datasets.map((d) => (
-          <option key={d.id} value={d.id}>
-            {d.name}
-          </option>
-        ))}
-      </select>
+      <Select name="dataset_id" className="run-dataset-select" aria-label="Dataset" defaultSelectedKey={datasets[0]!.id} variant="secondary">
+        <Label className="visually-hidden">Dataset</Label>
+        <Select.Trigger><Select.Value /><Select.Indicator /></Select.Trigger>
+        <Select.Popover>
+          <ListBox>
+            {datasets.map((d) => (
+              <ListBox.Item key={d.id} id={d.id} textValue={d.name}>
+                {d.name}
+                <ListBox.ItemIndicator />
+              </ListBox.Item>
+            ))}
+          </ListBox>
+        </Select.Popover>
+      </Select>
       <Button type="submit" size="sm" variant="secondary" className="run-action-button" isDisabled={pending}>
         <LayersIcon />
         {pending ? 'Adding…' : 'Add'}
@@ -499,16 +522,15 @@ export function AddTracesToDataset({ traceIds, datasets }: { traceIds: string[];
   return (
     <form action={action} style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
       <input type="hidden" name="trace_ids" value={JSON.stringify(traceIds)} />
-      <select name="dataset_id" aria-label="Dataset" defaultValue={datasets[0]!.id}>
-        {datasets.map((d) => (
-          <option key={d.id} value={d.id}>
-            {d.name}
-          </option>
-        ))}
-      </select>
-      <button type="submit" className="btn btn-sm" disabled={pending}>
+      <Select name="dataset_id" aria-label="Dataset" defaultSelectedKey={datasets[0]!.id} variant="secondary">
+        <Select.Trigger><Select.Value /><Select.Indicator /></Select.Trigger>
+        <Select.Popover><ListBox>
+          {datasets.map((d) => <ListBox.Item key={d.id} id={d.id} textValue={d.name}>{d.name}<ListBox.ItemIndicator /></ListBox.Item>)}
+        </ListBox></Select.Popover>
+      </Select>
+      <Button type="submit" variant="secondary" size="sm" isDisabled={pending}>
         Add all to dataset
-      </button>
+      </Button>
       <Status state={state} />
     </form>
   );
@@ -558,7 +580,9 @@ export function FromProblemsForm({
         ) : (
           suggestions.map((sg) => (
             <label key={sg.scorer.name} className="inline" style={{ alignItems: 'flex-start' }}>
-              <input type="checkbox" name="check" value={JSON.stringify(sg.scorer)} defaultChecked={!sg.exists} disabled={sg.exists} />
+              <Checkbox name="check" value={JSON.stringify(sg.scorer)} defaultSelected={!sg.exists} isDisabled={sg.exists} variant="secondary">
+                <Checkbox.Content><Checkbox.Control><Checkbox.Indicator /></Checkbox.Control></Checkbox.Content>
+              </Checkbox>
               <span>
                 <b>{sg.scorer.name}</b>
                 {sg.exists ? <span className="badge" style={{ marginLeft: 6 }}>already saved</span> : null}
@@ -572,21 +596,19 @@ export function FromProblemsForm({
         )}
       </fieldset>
       <div className="eval-form">
-        <label>
-          Dataset{' '}
-          <select name="dataset_id" value={target} onChange={(e) => setTarget(e.target.value)}>
-            {datasets.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name}
-              </option>
-            ))}
-            <option value="new">New dataset…</option>
-          </select>
-        </label>
+        <Select name="dataset_id" selectedKey={target} onSelectionChange={(key) => setTarget(String(key))} variant="secondary">
+          <Label>Dataset</Label>
+          <Select.Trigger><Select.Value /><Select.Indicator /></Select.Trigger>
+          <Select.Popover><ListBox>
+            {datasets.map((d) => <ListBox.Item key={d.id} id={d.id} textValue={d.name}>{d.name}<ListBox.ItemIndicator /></ListBox.Item>)}
+            <ListBox.Item id="new" textValue="New dataset…">New dataset…<ListBox.ItemIndicator /></ListBox.Item>
+          </ListBox></Select.Popover>
+        </Select>
         {target === 'new' ? (
-          <label>
-            Name <input name="new_name" required maxLength={80} defaultValue={defaultName} />
-          </label>
+          <TextField name="new_name" isRequired defaultValue={defaultName}>
+            <Label>Name</Label>
+            <Input maxLength={80} />
+          </TextField>
         ) : null}
         <Button type="submit" variant="primary" className="quality-action-button" isDisabled={pending}>
           <LayersIcon />

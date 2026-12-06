@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Button, Disclosure } from '@heroui/react';
 import type { EmptyReason } from '@/lib/content';
 import { formatBytes, prettyPayload } from '@/lib/format';
 import { parseMessages, type Message } from '@/lib/messages';
@@ -87,10 +88,17 @@ export function Payload({
       ) : messages ? (
         <>
           <Conversation messages={messages} />
-          <details className="raw-toggle">
-            <summary>Raw</summary>
-            <pre className="payload">{prettyPayload(text)}</pre>
-          </details>
+          <Disclosure className="raw-toggle">
+            <Disclosure.Heading>
+              <Button slot="trigger" variant="ghost" size="sm">
+                Raw
+                <Disclosure.Indicator />
+              </Button>
+            </Disclosure.Heading>
+            <Disclosure.Content>
+              <pre className="payload">{prettyPayload(text)}</pre>
+            </Disclosure.Content>
+          </Disclosure>
         </>
       ) : (
         <pre className="payload">{prettyPayload(text)}</pre>

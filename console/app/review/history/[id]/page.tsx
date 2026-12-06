@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { Table } from '@heroui/react';
 import { ReviewIcon } from '@/components/Icons';
 import { ApiErrorPanel, settle } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
@@ -24,25 +25,37 @@ export default async function ReviewHistoryPage({ params }: { params: Promise<{ 
         </div>
       </div>
       {!history.ok ? <ApiErrorPanel error={history.error} /> : history.data.decisions.length === 0 ? (
-        <section className="panel empty">No decisions have been recorded for this case.</section>
+        <section className="bindle-surface empty">No decisions have been recorded for this case.</section>
       ) : (
-        <section className="panel panel-flush">
+        <section className="bindle-surface bindle-surface-flush">
           <div className="section-title"><h2>Append-only decisions</h2><span className="sub">Original evidence is unchanged</span></div>
-          <table>
-            <thead><tr><th style={{ paddingLeft: 18 }}>Decision</th><th>Label</th><th>Reviewer</th><th>Comment</th><th style={{ paddingRight: 18 }}>When</th></tr></thead>
-            <tbody>
+          <Table className="review-history-table" variant="secondary">
+            <Table.ScrollContainer>
+              <Table.Content aria-label="Review decision history">
+                <Table.Header>
+                  <Table.Column isRowHeader>Decision</Table.Column>
+                  <Table.Column>Label</Table.Column>
+                  <Table.Column>Reviewer</Table.Column>
+                  <Table.Column>Comment</Table.Column>
+                  <Table.Column>When</Table.Column>
+                </Table.Header>
+                <Table.Body>
               {history.data.decisions.map((item) => {
                 const decision = item as { id: string; decision: string; label: string; reviewer_id?: string; comment: string; created_at: string };
-                return <tr key={decision.id}>
-                  <td style={{ paddingLeft: 18 }}><span className={`badge ${decision.decision === 'accepted' ? 'badge-ok' : decision.decision === 'rejected' ? 'badge-failed' : 'badge-warn'}`}>{decision.decision}</span></td>
-                  <td>{decision.label || '—'}</td>
-                  <td className="mono">{decision.reviewer_id || 'local owner'}</td>
-                  <td>{decision.comment || '—'}</td>
-                  <td style={{ paddingRight: 18 }}>{formatRelative(decision.created_at, Date.now())}</td>
-                </tr>;
+                return (
+                  <Table.Row key={decision.id}>
+                    <Table.Cell><span className={`badge ${decision.decision === 'accepted' ? 'badge-ok' : decision.decision === 'rejected' ? 'badge-failed' : 'badge-warn'}`}>{decision.decision}</span></Table.Cell>
+                    <Table.Cell>{decision.label || '—'}</Table.Cell>
+                    <Table.Cell className="mono">{decision.reviewer_id || 'local owner'}</Table.Cell>
+                    <Table.Cell>{decision.comment || '—'}</Table.Cell>
+                    <Table.Cell>{formatRelative(decision.created_at, Date.now())}</Table.Cell>
+                  </Table.Row>
+                );
               })}
-            </tbody>
-          </table>
+                </Table.Body>
+              </Table.Content>
+            </Table.ScrollContainer>
+          </Table>
         </section>
       )}
     </>

@@ -2,9 +2,9 @@
 
 import { Tabs } from '@heroui/react';
 import { useRouter } from 'next/navigation';
-import { ChartIcon, ChatIcon, CheckCircleIcon, LayersIcon, RunsIcon, SearchIcon } from './Icons';
+import { ActivityIcon, ChartIcon, ChatIcon, CheckCircleIcon, LayersIcon, RunsIcon, SearchIcon, ShieldIcon, SparklesIcon } from './Icons';
 
-export type PageTabIcon = 'chart' | 'chat' | 'check' | 'layers' | 'runs' | 'search';
+export type PageTabIcon = 'activity' | 'chart' | 'chat' | 'check' | 'layers' | 'runs' | 'search' | 'shield' | 'sparkles';
 export type PageTab = {
   href: string;
   label: string;
@@ -13,12 +13,15 @@ export type PageTab = {
 };
 
 const ICONS = {
+  activity: ActivityIcon,
   chart: ChartIcon,
   chat: ChatIcon,
   check: CheckCircleIcon,
   layers: LayersIcon,
   runs: RunsIcon,
   search: SearchIcon,
+  shield: ShieldIcon,
+  sparkles: SparklesIcon,
 } as const;
 
 export function PageTabs({

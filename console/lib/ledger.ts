@@ -88,7 +88,7 @@ export function summaryHref(agent: string, day: string): string {
 }
 
 /** Days the tab can show. */
-export const LEDGER_DAYS = [1, 7, 30, 90] as const;
+export const LEDGER_DAYS = [1, 7, 30] as const;
 
 export function asLedgerDays(v: string | undefined): number {
   const n = Number(v);

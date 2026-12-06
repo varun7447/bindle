@@ -82,7 +82,7 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
             </div>
           </Card>
 
-          <Card className="panel alert-section heroui-alert-card" variant="default">
+          <Card className="alert-section heroui-alert-card" variant="default">
             <section aria-labelledby="rules-h">
             <div className="section-title section-title-rich">
               <div className="section-title-copy">
@@ -103,7 +103,7 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
             </section>
           </Card>
 
-          <Card className="panel alert-section heroui-alert-card" variant="default">
+          <Card className="alert-section heroui-alert-card" variant="default">
             <section aria-labelledby="channels-h">
             <div className="section-title section-title-rich">
               <div className="section-title-copy">
@@ -128,7 +128,7 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
             </section>
           </Card>
 
-          <Card className="panel alert-section alert-history-section heroui-alert-card" variant="default">
+          <Card className="alert-section alert-history-section heroui-alert-card" variant="default">
             <section aria-labelledby="history-h">
             <div className="section-title">
               <div>

@@ -15,6 +15,29 @@ export interface TraceLink {
   run: Run | null; // null when the other run isn't stored
 }
 
+export interface TraceGraphNode {
+  id: string;
+  trace_id: string;
+  kind: 'run';
+  label: string;
+  run?: Run | null;
+}
+
+export interface TraceGraphEdge {
+  id: string;
+  from: string;
+  to: string;
+  kind: LinkKind;
+  step_id: string;
+  step_name: string;
+}
+
+export interface TraceGraph {
+  root: string;
+  nodes: TraceGraphNode[];
+  edges: TraceGraphEdge[];
+}
+
 // Outgoing links point back to the run this one continues; incoming links
 // come from runs that continue this one.
 const LABELS: Record<TraceLink['direction'], Record<LinkKind, string>> = {
