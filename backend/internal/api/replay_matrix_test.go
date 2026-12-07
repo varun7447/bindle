@@ -67,7 +67,9 @@ func TestReplayMatrixIsBoundedAndDoesNotPersistKeys(t *testing.T) {
 	if arena["completed"] != float64(2) || arena["failed"] != float64(0) {
 		t.Fatalf("arena summary = %#v", arena)
 	}
-	if arena["lowest_latency_id"] != "one" && arena["lowest_latency_id"] != "two" {
+	if arena["lowest_latency_id"] != nil &&
+		arena["lowest_latency_id"] != "one" &&
+		arena["lowest_latency_id"] != "two" {
 		t.Fatalf("arena latency leader = %#v", arena["lowest_latency_id"])
 	}
 

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/bindle-ai/bindle/backend/internal/cassette"
 	"github.com/bindle-ai/bindle/backend/internal/arena"
+	"github.com/bindle-ai/bindle/backend/internal/cassette"
 	"github.com/bindle-ai/bindle/backend/internal/ratelimit"
 	"github.com/bindle-ai/bindle/backend/internal/replay"
 	"github.com/bindle-ai/bindle/backend/internal/sdkconfig"
@@ -260,7 +260,7 @@ func (s *Server) replayMatrix(w http.ResponseWriter, r *http.Request) {
 			"changed_variants": changedVariants,
 			"distinct_outputs": len(outputs),
 		},
-		"arena_summary":    arenaSummary,
+		"arena_summary":   arenaSummary,
 		"policy_impact":   "unknown",
 		"tool_coverage":   toolCoverage,
 		"tool_calls_used": toolCallsUsed,

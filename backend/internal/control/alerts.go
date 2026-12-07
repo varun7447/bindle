@@ -296,8 +296,9 @@ func (s *Store) ListAlertEvents(ctx context.Context, tenant string, limit, offse
 			FROM control.alert_events e
 			WHERE e.fired_at >= $1
 		)
-		SELECT id, rule_id, kind, summary, trace_id, details, delivery, fired_at,
-			group_first_fired_at, group_count,
+		SELECT ranked.id, ranked.rule_id, ranked.kind, ranked.summary, ranked.trace_id,
+			ranked.details, ranked.delivery, ranked.fired_at,
+			ranked.group_first_fired_at, ranked.group_count,
 			COALESCE(i.id, ''), COALESCE(i.status, 'open'),
 			COALESCE(i.assigned_to, ''), COALESCE(i.note, '')
 		FROM ranked
