@@ -1,5 +1,7 @@
 import { notFound } from 'next/navigation';
+import { Card, Table } from '@heroui/react';
 import { ApiErrorPanel, settle } from '@/components/ui';
+import { ConsoleTable } from '@/components/ConsoleTable';
 import { api } from '@/lib/api';
 import { requireSession } from '@/lib/auth';
 import { formatRelative } from '@/lib/format';
@@ -45,7 +47,7 @@ export default async function OutcomesSettingsPage() {
         </div>
       </div>
       <div className="stack">
-        <section className="panel" aria-labelledby="rev-h">
+        <Card className="settings-surface-card" variant="default" aria-labelledby="rev-h">
           <div className="section-title">
             <div>
               <h2 id="rev-h">Reversal policy</h2>
@@ -58,13 +60,13 @@ export default async function OutcomesSettingsPage() {
           ) : (
             <SettingsForm reversals={settings.data.reversal_outcomes} pendingHours={settings.data.pending_hours} canManage={canManage} />
           )}
-        </section>
+        </Card>
 
-        <section className="panel" aria-labelledby="send-h">
+        <Card className="settings-surface-card" variant="default" aria-labelledby="send-h">
           <div className="section-title">
             <div>
               <h2 id="send-h">Send an outcome event</h2>
-              <p className="sub">Use an ingest key from your business system, or create a signed webhook endpoint.</p>
+              <p className="sub">Use an ingest key from your business system to report a business outcome.</p>
             </div>
             <span className="badge">API</span>
           </div>
@@ -72,43 +74,50 @@ export default async function OutcomesSettingsPage() {
           <pre className="code outcome-code">{`curl -X POST ${ingestUrl}/v1/outcome-events \\
   -H "Authorization: Bearer $BINDLE_API_KEY" -H "Content-Type: application/json" \\
   -d '{"correlation": {"ticket_id": "T-123"}, "name": "ticket_reopened", "success": false}'`}</pre>
-          <div className="outcome-webhook">
+        </Card>
+
+        <Card className="settings-surface-card settings-surface-card-flush" variant="default" aria-labelledby="webhooks-h">
+          <div className="section-title settings-resource-header">
             <div>
-              <strong>Signed webhook</strong>
-              <p className="sub">Useful when the source system should not store a Bindle key. Each event is idempotent and retried while its run may still be arriving.</p>
+              <h2 id="webhooks-h">Signed webhook endpoints</h2>
+              <p className="sub">Receive signed outcome events without storing a Bindle ingest key in the source system.</p>
             </div>
             {canManage ? <CreateEndpointForm ingestUrl={ingestUrl} /> : null}
           </div>
           {!endpoints.ok ? (
-            <ApiErrorPanel error={endpoints.error} />
-          ) : endpoints.data.endpoints.length === 0 ? null : (
-            <table style={{ marginTop: 12 }}>
-              <thead>
-                <tr>
-                  <th>Endpoint</th>
-                  <th>Created</th>
-                  <th>Status</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {endpoints.data.endpoints.map((e) => (
-                  <tr key={e.id}>
-                    <td>
-                      <b>{e.name}</b>
-                      <div className="sub mono">/v1/outcome-events/webhook/{e.id}</div>
-                    </td>
-                    <td>{formatRelative(e.created_at, now)}</td>
-                    <td>{e.revoked_at ? <span className="badge">Revoked</span> : <span className="badge badge-ok">✓ Active</span>}</td>
-                    <td>{canManage && !e.revoked_at ? <RevokeEndpointForm id={e.id} /> : null}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div style={{ padding: 18 }}>
+              <ApiErrorPanel error={endpoints.error} />
+            </div>
+          ) : endpoints.data.endpoints.length === 0 ? (
+            <div className="empty">No webhook endpoints yet. Create one to receive signed outcome events.</div>
+          ) : (
+            <div style={{ overflowX: 'auto' }}>
+              <ConsoleTable ariaLabel="Signed webhook endpoints">
+                <Table.Header>
+                  <Table.Column isRowHeader>Endpoint</Table.Column>
+                  <Table.Column>Created</Table.Column>
+                  <Table.Column>Status</Table.Column>
+                  <Table.Column>Actions</Table.Column>
+                </Table.Header>
+                <Table.Body>
+                  {endpoints.data.endpoints.map((e) => (
+                    <Table.Row key={e.id} id={e.id}>
+                      <Table.Cell>
+                        <b>{e.name}</b>
+                        <div className="sub mono">/v1/outcome-events/webhook/{e.id}</div>
+                      </Table.Cell>
+                      <Table.Cell>{formatRelative(e.created_at, now)}</Table.Cell>
+                      <Table.Cell>{e.revoked_at ? <span className="badge">Revoked</span> : <span className="badge badge-ok">✓ Active</span>}</Table.Cell>
+                      <Table.Cell>{canManage && !e.revoked_at ? <RevokeEndpointForm id={e.id} /> : null}</Table.Cell>
+                    </Table.Row>
+                  ))}
+                </Table.Body>
+              </ConsoleTable>
+            </div>
           )}
-        </section>
+        </Card>
 
-        <section className="panel panel-flush" aria-labelledby="events-h">
+        <Card className="settings-surface-card settings-surface-card-flush" variant="default" aria-labelledby="events-h">
           <div className="section-title">
             <div>
               <h2 id="events-h">Recent events</h2>
@@ -130,30 +139,28 @@ export default async function OutcomesSettingsPage() {
                 <div><span className="metric-label">Unmatched</span><strong className={unmatched > 0 ? 'metric-warn' : ''}>{unmatched}</strong></div>
               </div>
               <div style={{ overflowX: 'auto' }}>
-              <table>
-                <thead>
-                  <tr>
-                    <th style={{ paddingLeft: 18 }}>Outcome</th>
-                    <th>Correlation</th>
-                    <th>Received</th>
-                    <th style={{ paddingRight: 18 }}>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
+              <ConsoleTable ariaLabel="Recent outcome events">
+                <Table.Header>
+                  <Table.Column isRowHeader>Outcome</Table.Column>
+                  <Table.Column>Correlation</Table.Column>
+                  <Table.Column>Received</Table.Column>
+                  <Table.Column>Status</Table.Column>
+                </Table.Header>
+                <Table.Body>
                   {evs.map((e) => {
                     const b = STATUS_BADGE[e.status];
                     return (
-                      <tr key={e.id}>
-                        <td style={{ paddingLeft: 18 }}>
+                      <Table.Row key={e.id} id={e.id}>
+                        <Table.Cell>
                           <b>{outcomeLabel(e.name)}</b> {e.success ? '' : <span className="sub">(failed)</span>}
                           {e.comment ? <div className="sub">{e.comment}</div> : null}
-                        </td>
-                        <td className="mono">{e.correlation_keys.join(', ')}</td>
-                        <td>
+                        </Table.Cell>
+                        <Table.Cell className="mono">{e.correlation_keys.join(', ')}</Table.Cell>
+                        <Table.Cell>
                           {formatRelative(e.received_at, now)}
                           <div className="sub">{e.source === 'webhook' ? 'webhook' : 'API'}</div>
-                        </td>
-                        <td style={{ paddingRight: 18 }}>
+                        </Table.Cell>
+                        <Table.Cell>
                           <span className={b.cls}>
                             <span aria-hidden="true">{b.icon}</span> {b.text}
                           </span>
@@ -165,16 +172,16 @@ export default async function OutcomesSettingsPage() {
                               </a>
                             </div>
                           ))}
-                        </td>
-                      </tr>
+                        </Table.Cell>
+                      </Table.Row>
                     );
                   })}
-                </tbody>
-              </table>
+                </Table.Body>
+              </ConsoleTable>
               </div>
             </>
           )}
-        </section>
+        </Card>
       </div>
     </>
   );

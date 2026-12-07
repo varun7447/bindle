@@ -7,6 +7,11 @@ agent + Bindle SDK ──OTLP/HTTP──► bindle-ingest ──► OpenSearch �
                                   cost · tenant settings              ▼
                                                         PostgreSQL (control plane):
                                                         tenants, users, keys, settings, alerts
+
+optional gateway ──provider API──► OpenAI / Anthropic
+       │
+       └── authenticated tenant + provider response usage ──► normalized llm_call step
+                                                               (local/self-hosted sink)
 ```
 
 On AWS, ingest puts batches on Amazon Kinesis and `bindle-processor` writes OpenSearch; locally, ingest writes OpenSearch directly. Both paths apply the same internal `bindle.data.v1` contract after normalization, redaction and pricing; AWS serializes the envelope for delivery and local writes validate it at the sink boundary. `bindle-alerts` reads both stores and sends alerts.
@@ -23,6 +28,15 @@ On AWS, ingest puts batches on Amazon Kinesis and `bindle-processor` writes Open
 ## Ingest and the pipeline
 
 Ingest authenticates the key, decodes OTLP (protobuf or JSON, optionally gzip), normalizes each span into a step, redacts, computes cost and applies the tenant's SDK settings.
+
+The optional hosted LLM gateway accepts an authenticated Bindle key plus the
+customer's provider credential, forwards OpenAI or Anthropic requests without
+storing the provider credential, parses response token usage and emits a
+payload-free canonical `llm_call` step. The local/self-hosted deployment writes
+that step through the same normalized sink contract. A separately deployed
+gateway can send the normalized step to ingest's authenticated
+`/v1/internal/steps` endpoint; AWS-hosted gateway deployment remains
+intentionally deferred.
 
 - **Locally** (`BINDLE_SINK=opensearch`) it batches and writes OpenSearch itself.
 - **On AWS** (`BINDLE_SINK=stream`) it puts each request's steps on a **Kinesis** stream as one gzipped `bindle.data.v1` record, keyed by the authenticated tenant. The envelope carries the source, trace IDs, event and idempotency IDs, event/receive times, redaction state and at-least-once delivery semantics. Anything over a record's 1 MB limit goes to S3 under `spool/`, and the record carries a validated pointer. If Kinesis throttles, ingest answers 503 so exporters retry.
@@ -81,6 +95,7 @@ Costs are computed at ingest, when a step arrives, from `backend/pricing.json` (
 - **Per-version results** grade up to 100 recent runs of each of an agent's 5 latest versions when the Agents page asks; nothing is precomputed.
 - **Scores** from `bindle.score()` are eval steps. A score sent later carries the run's trace ID and `bindle.score.external`; its agent fields are cleared at ingest so the sender (a CI job) never relabels the run.
 - **`bindle eval`** (Python SDK) runs the agent on an exported dataset in CI with the same checks (shared test vectors keep the Go and Python checks identical), compares with the dataset's original answers, and exits non-zero on a drop.
+- **Release policies** are immutable, tenant-scoped versions of the `bindle.proof-policy/v1` contract. Owners and admins can register an owner and expiry, evaluate stored Proof Packs through the API, and record append-only, scoped exceptions with an approver and expiry. `GET /api/release-policies/{id}/profile` returns the exact profile shape consumed by `bindle-proof gate --policy`; expired policies are rejected by both paths, and exceptions are never applied implicitly.
 - **OpenTelemetry evaluation events** (`gen_ai.evaluation.result`) are read from span events on `/v1/traces` and from log records on `/v1/logs` (other log records are dropped) and stored as scores of the evaluated run.
 - **Replay** (`internal/replay`) calls the provider from bindle-api with the key the user pasted, for that request only: it isn't stored, logged, or echoed in errors, and providers are reached at fixed hosts. Replays are rate-limited (10 a minute per workspace) and not saved. Anthropic calls go through Anthropic's official Go SDK with environment defaults off, so nothing in the server's environment can change the key or host; OpenAI calls use the standard library.
 

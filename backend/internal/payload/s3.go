@@ -3,9 +3,11 @@ package payload
 import (
 	"bytes"
 	"context"
+	"encoding/xml"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -73,6 +75,100 @@ func (s *S3Store) Get(ctx context.Context, key string, max int64) ([]byte, bool,
 		return nil, false, s3Error(resp)
 	}
 	return readCapped(resp.Body, max)
+}
+
+type listObjectsV2Response struct {
+	Contents []struct {
+		Key string `xml:"Key"`
+	} `xml:"Contents"`
+	IsTruncated           bool   `xml:"IsTruncated"`
+	NextContinuationToken string `xml:"NextContinuationToken"`
+}
+
+// DeleteBefore removes canonical payload objects whose date path is older
+// than cutoff. Listing is scoped to the configured payload prefix and each
+// object is deleted individually to keep the implementation compatible with
+// S3-compatible stores used in tests and self-hosted deployments.
+func (s *S3Store) DeleteBefore(ctx context.Context, cutoff time.Time) (int64, error) {
+	var deleted int64
+	var token string
+	for {
+		q := url.Values{"list-type": {"2"}, "prefix": {s.objectPrefix()}}
+		if token != "" {
+			q.Set("continuation-token", token)
+		}
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.bucketURL()+"?"+q.Encode(), nil)
+		if err != nil {
+			return deleted, err
+		}
+		resp, err := s.do(req, nil)
+		if err != nil {
+			return deleted, err
+		}
+		var listing listObjectsV2Response
+		decodeErr := xml.NewDecoder(resp.Body).Decode(&listing)
+		resp.Body.Close()
+		if decodeErr != nil {
+			return deleted, decodeErr
+		}
+		for _, object := range listing.Contents {
+			key := s.keyWithoutPrefix(object.Key)
+			parts := strings.Split(key, "/")
+			if len(parts) < 4 || parts[0] != "tenants" {
+				continue
+			}
+			day, err := time.Parse("2006.01.02", parts[2])
+			if err != nil || !day.Before(cutoff.UTC().Truncate(24*time.Hour)) {
+				continue
+			}
+			if err := s.delete(ctx, key); err != nil {
+				return deleted, err
+			}
+			deleted++
+		}
+		if !listing.IsTruncated || listing.NextContinuationToken == "" {
+			return deleted, nil
+		}
+		token = listing.NextContinuationToken
+	}
+}
+
+func (s *S3Store) objectPrefix() string {
+	if s.Prefix == "" {
+		return "tenants/"
+	}
+	return strings.Trim(s.Prefix, "/") + "/tenants/"
+}
+
+func (s *S3Store) bucketURL() string {
+	if s.Endpoint != "" {
+		return strings.TrimRight(s.Endpoint, "/") + "/" + s.Bucket + "/"
+	}
+	return "https://" + s.Bucket + ".s3." + s.Region + ".amazonaws.com/"
+}
+
+func (s *S3Store) keyWithoutPrefix(key string) string {
+	prefix := strings.Trim(s.Prefix, "/")
+	if prefix == "" {
+		return key
+	}
+	return strings.TrimPrefix(key, prefix+"/")
+}
+
+func (s *S3Store) delete(ctx context.Context, key string) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, s.objectURL(key), nil)
+	if err != nil {
+		return err
+	}
+	resp, err := s.do(req, nil)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusNoContent && resp.StatusCode != http.StatusOK {
+		return s3Error(resp)
+	}
+	return nil
 }
 
 func (s *S3Store) do(req *http.Request, body []byte) (*http.Response, error) {

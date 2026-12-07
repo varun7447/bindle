@@ -94,7 +94,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
           <p>{status === 'open' ? 'New failed runs, negative feedback, and failed scores will appear here.' : 'Try another status or source filter.'}</p>
         </Card>
       ) : (
-        <Card className="panel panel-flush review-table-panel heroui-review-card" variant="default" aria-label={`${shownLabel} review cases`}>
+        <Card className="bindle-card-flush review-table-panel heroui-review-card" variant="default" aria-label={`${shownLabel} review cases`}>
           <ReviewWorkspace cases={queue.data.cases} datasets={datasets.ok ? datasets.data.datasets : []} />
         </Card>
       )}

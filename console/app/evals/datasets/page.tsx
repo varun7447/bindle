@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Card } from '@heroui/react';
 import { DatasetsDataTable } from '@/components/DataTables';
 import { LayersIcon } from '@/components/Icons';
 import { RouteButton } from '@/components/RouteButton';
@@ -18,7 +19,7 @@ export default async function DatasetsPage() {
   const now = Date.now();
 
   return (
-    <>
+    <div className="heroui-quality-route">
       <PageHeader
         icon={<LayersIcon />}
         eyebrow="Evals"
@@ -28,7 +29,7 @@ export default async function DatasetsPage() {
       <EvalsNav current="/evals/datasets" />
 
       <div className="workspace-page">
-        <section className="panel panel-flush" aria-labelledby="datasets-heading">
+        <Card className="bindle-card-flush datasets-card" variant="default" aria-labelledby="datasets-heading">
           <div className="section-title section-title-rich">
             <div className="section-title-copy">
               <h2 id="datasets-heading">Preserved evidence <Help>A dataset is a durable copy of selected runs. It is the stable input for checks, comparisons and release evidence.</Help></h2>
@@ -48,12 +49,12 @@ export default async function DatasetsPage() {
               <DatasetsDataTable datasets={datasets.data.datasets} now={now} />
             </>
           )}
-        </section>
+        </Card>
 
         {!canEdit && datasets.ok && datasets.data.datasets.length === 0 ? (
           <div className="notice" role="note">Only owners and admins can create datasets.</div>
         ) : null}
       </div>
-    </>
+    </div>
   );
 }

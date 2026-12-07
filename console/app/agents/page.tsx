@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Table } from '@heroui/react';
 import { AlertIcon, BotIcon, ChartIcon, CheckCircleIcon, LayersIcon } from '@/components/Icons';
 import { ApiErrorPanel, Help, settle } from '@/components/ui';
 import { type Delta } from '@/lib/insights';
@@ -19,11 +20,13 @@ import { Grading } from './Grading';
 import { gradingOn } from '@/lib/grading';
 import { PageHeader } from '@/components/PageHeader';
 import { RouteButton } from '@/components/RouteButton';
+import { AgentTable } from './AgentTable';
 
 export const dynamic = 'force-dynamic';
 
 const WINDOW_LABEL = { '24h': 'Last 24 hours', '7d': 'Last 7 days', '30d': 'Last 30 days' } as const;
 const PREVIOUS = { '24h': 'previous 24 hours', '7d': 'previous 7 days', '30d': 'previous 30 days' } as const;
+const PERIOD = { '24h': '24-hour period', '7d': '7-day period', '30d': '30-day period' } as const;
 
 function Change({ d }: { d?: Delta }) {
   if (!d || d.direction === 'flat' || d.direction === 'new') return null;
@@ -88,9 +91,12 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
   const totalRuns = rows.reduce((sum, row) => sum + row.v.runs, 0);
   const totalFailures = rows.reduce((sum, row) => sum + row.v.failed_runs, 0);
   const aggregateFailureRate = totalRuns ? totalFailures / totalRuns : 0;
+  const comparisonSubtitle = agent
+    ? `${agent} · compared with the previous ${PERIOD[window]}`
+    : `Compared with the previous ${PERIOD[window]}`;
 
   return (
-    <>
+    <div className="operations-page">
       <PageHeader
         icon={<BotIcon />}
         eyebrow="Performance"
@@ -100,7 +106,7 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
           <div className="seg" role="group" aria-label="Time range">
             {WINDOWS.map((w) => (
               <Link key={w} href={q({ agent, window: w })} aria-current={w === window ? 'true' : undefined}>
-                {w}
+                {w === '24h' ? 'Today' : w}
               </Link>
             ))}
           </div>
@@ -141,13 +147,15 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
 
       {passportsOn && agent !== undefined ? <PassportPanel agent={agent} window={window} /> : null}
 
-      <section className="panel panel-flush" style={{ marginBottom: 16 }} aria-labelledby="versions-h">
-        <div className="section-title">
-          <h2 id="versions-h" className="h-icon">
-            <BotIcon />
-            Versions
-          </h2>
-          <span className="sub">Each version against the one before it</span>
+      <section className="bindle-surface bindle-surface-flush" style={{ marginBottom: 16 }} aria-labelledby="versions-h">
+        <div className="section-title section-title-rich">
+          <div className="section-title-copy">
+            <h2 id="versions-h" className="h-icon">
+              <BotIcon />
+              Version performance
+            </h2>
+            <span className="sub">{comparisonSubtitle}</span>
+          </div>
         </div>
         {agents.length === 0 ? (
           <div className="empty">No runs in this period.</div>
@@ -164,58 +172,56 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
               </div>
             ) : (
               <div style={{ overflowX: 'auto' }}>
-                <table style={{ marginTop: 8 }}>
-                  <thead>
-                    <tr>
-                      <th style={{ paddingLeft: 18 }}>Version</th>
-                      <th className="num">Runs</th>
-                      <th className="num">Failed</th>
-                      <th className="num">Cost / run</th>
-                      <th className="num">p95</th>
-                      <th className="num">Steps / run</th>
-                      <th className="num">
+                <AgentTable ariaLabel="Agent versions" className="mt-2">
+                  <Table.Header>
+                      <Table.Column isRowHeader>Version</Table.Column>
+                      <Table.Column>Runs</Table.Column>
+                      <Table.Column>Failed</Table.Column>
+                      <Table.Column>Cost / run</Table.Column>
+                      <Table.Column>p95</Table.Column>
+                      <Table.Column>Steps / run</Table.Column>
+                      <Table.Column>
                         Cache <Help>Share of input tokens served from the prompt cache.</Help>
-                      </th>
-                      <th className="num" style={{ paddingRight: 18 }}>
+                      </Table.Column>
+                      <Table.Column>
                         Tool errors
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
+                      </Table.Column>
+                  </Table.Header>
+                  <Table.Body>
                     {rows.map((r) => (
-                      <tr key={r.v.version || '(none)'}>
-                        <td style={{ paddingLeft: 18 }}>
+                      <Table.Row key={r.v.version || '(none)'}>
+                        <Table.Cell>
                           <Link href={`/runs?${new URLSearchParams({ ...(window === '24h' ? {} : { range: window }), ...(agent ? { agent } : {}) })}`}>
                             <b>{r.v.version || 'unversioned'}</b>
                           </Link>
                           <div className="sub">Last run {formatRelative(r.v.last_run_start, now)}</div>
-                        </td>
-                        <td className="num">{formatCount(r.v.runs)}</td>
-                        <td className="num">
+                        </Table.Cell>
+                        <Table.Cell>{formatCount(r.v.runs)}</Table.Cell>
+                        <Table.Cell>
                           {formatPercent(r.failureRate)}
                           <Change d={r.vs?.failureRate} />
-                        </td>
-                        <td className="num">
+                        </Table.Cell>
+                        <Table.Cell>
                           {formatCost(r.costPerRun, r.v.cost_partial)}
                           <Change d={r.vs?.costPerRun} />
-                        </td>
-                        <td className="num">
+                        </Table.Cell>
+                        <Table.Cell>
                           {formatDuration(r.v.p95_run_ms)}
                           <Change d={r.vs?.p95} />
-                        </td>
-                        <td className="num">
+                        </Table.Cell>
+                        <Table.Cell>
                           {r.v.avg_steps.toFixed(1)}
                           <Change d={r.vs?.steps} />
-                        </td>
-                        <td className="num">{r.v.input_tokens ? formatPercent(r.cacheRate) : '–'}</td>
-                        <td className="num" style={{ paddingRight: 18 }}>
+                        </Table.Cell>
+                        <Table.Cell>{r.v.input_tokens ? formatPercent(r.cacheRate) : '–'}</Table.Cell>
+                        <Table.Cell>
                           {r.v.tool_calls ? formatPercent(r.toolErrorRate) : '–'}
                           <Change d={r.vs?.toolErrorRate} />
-                        </td>
-                      </tr>
+                        </Table.Cell>
+                      </Table.Row>
                     ))}
-                  </tbody>
-                </table>
+                  </Table.Body>
+                </AgentTable>
               </div>
             )}
             {usageChange ? (
@@ -240,28 +246,26 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
                 ) : (
                   <div className="sub">Both versions call their tools about as often per run.</div>
                 )}
-                <table style={{ marginTop: 6 }}>
-                  <thead>
-                    <tr>
-                      <th>Tool</th>
-                      <th className="num">{usageChange.version || 'unversioned'}</th>
-                      <th className="num">{usageChange.previous || 'unversioned'}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
+                <AgentTable ariaLabel="Tool calls per run" className="mt-1">
+                  <Table.Header>
+                      <Table.Column isRowHeader>Tool</Table.Column>
+                      <Table.Column>{usageChange.version || 'unversioned'}</Table.Column>
+                      <Table.Column>{usageChange.previous || 'unversioned'}</Table.Column>
+                  </Table.Header>
+                  <Table.Body>
                     {usageChange.rows.slice(0, 8).map((r) => (
-                      <tr key={r.tool}>
-                        <td className="mono">{r.tool}</td>
-                        <td className="num">{r.now.toFixed(1)}</td>
-                        <td className="num">{r.before.toFixed(1)}</td>
-                      </tr>
+                      <Table.Row key={r.tool}>
+                        <Table.Cell className="mono">{r.tool}</Table.Cell>
+                        <Table.Cell>{r.now.toFixed(1)}</Table.Cell>
+                        <Table.Cell>{r.before.toFixed(1)}</Table.Cell>
+                      </Table.Row>
                     ))}
-                  </tbody>
-                </table>
+                  </Table.Body>
+                </AgentTable>
                 {runNow && runBefore ? (
-                  <Link href={`/traces/compare?a=${runBefore}&b=${runNow}`} className="btn btn-sm" style={{ marginTop: 8 }}>
+                  <RouteButton href={`/traces/compare?a=${runBefore}&b=${runNow}`} variant="secondary" size="sm" className="agent-action-button" >
                     Compare a recent run of each
-                  </Link>
+                  </RouteButton>
                 ) : null}
               </div>
             ) : null}
@@ -277,15 +281,23 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
       ) : null}
 
       {agent !== undefined ? (
-        <section className="panel panel-flush" style={{ marginBottom: 16 }} aria-labelledby="economics-h">
-          <div className="section-title">
-            <h2 id="economics-h" className="h-icon">
-              <CheckCircleIcon />
-              Cost per successful outcome
-            </h2>
-            <RouteButton href={problemHref({ kind: 'failed_runs', agent, window })} variant="primary" size="sm">
+        <section className="bindle-surface bindle-surface-flush" style={{ marginBottom: 16 }} aria-labelledby="economics-h">
+          <div className="section-title section-title-rich">
+            <div className="section-title-copy">
+              <h2 id="economics-h" className="h-icon">
+                <CheckCircleIcon />
+                Cost per successful outcome
+              </h2>
+              <span className="sub">{agent} · spend and waste by version · {WINDOW_LABEL[window].toLowerCase()}</span>
+            </div>
+            <RouteButton
+              href={problemHref({ kind: 'failed_runs', agent, window })}
+              variant="primary"
+              size="sm"
+              className="agent-action-button"
+            >
               <AlertIcon />
-              Turn failed runs into eval cases
+              Create eval cases
             </RouteButton>
           </div>
           {!econ.ok ? (
@@ -296,50 +308,50 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
             <div className="empty">No runs in this period.</div>
           ) : (
             <div style={{ overflowX: 'auto' }}>
-              <table style={{ marginTop: 8 }}>
-                <thead>
-                  <tr>
-                    <th style={{ paddingLeft: 18 }}>Version</th>
-                    <th className="num">Runs</th>
-                    <th className="num">
+              <AgentTable ariaLabel="Cost per successful outcome" className="mt-2">
+                <Table.Header>
+                    <Table.Column isRowHeader>Version</Table.Column>
+                    <Table.Column>Runs</Table.Column>
+                    <Table.Column>
                       Successful <Help>Runs with a good outcome: from bindle.outcome() when the agent sends outcomes, otherwise runs with no failed step and no thumbs down.</Help>
-                    </th>
-                    <th className="num">Spend</th>
-                    <th className="num">
+                    </Table.Column>
+                    <Table.Column>Spend</Table.Column>
+                    <Table.Column>
                       Per success <Help>All priced spend of the version divided by its successful outcomes: what one good result costs, failures included.</Help>
-                    </th>
-                    <th className="num" style={{ paddingRight: 18 }}>
+                    </Table.Column>
+                    <Table.Column>
                       Wasted <Help>Spend on failed runs, runs whose outcome failed, and (without outcomes) runs users disliked.</Help>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
+                    </Table.Column>
+                </Table.Header>
+                <Table.Body>
                   {econRows.map((e) => {
                     const partial = e.unknown_cost_runs > 0;
                     return (
-                      <tr key={e.version || '(none)'}>
-                        <td style={{ paddingLeft: 18 }}>
+                      <Table.Row key={e.version || '(none)'}>
+                        <Table.Cell>
                           <b>{e.version || 'unversioned'}</b>
                           <div className="sub">{definitionLabel(e.definition)}</div>
-                        </td>
-                        <td className="num">{formatCount(e.runs)}</td>
-                        <td className="num">
+                        </Table.Cell>
+                        <Table.Cell>{formatCount(e.runs)}</Table.Cell>
+                        <Table.Cell>
                           {formatCount(e.successes)}
                           {e.runs ? <div className="sub">{formatPercent(e.successes / e.runs)}</div> : null}
-                        </td>
-                        <td className="num" title={partial ? `${e.unknown_cost_runs} runs had model calls with no known price` : undefined}>
-                          {formatCost(e.cost_usd, partial)}
-                        </td>
-                        <td className="num">{e.cost_per_success_usd === null ? '–' : formatCost(e.cost_per_success_usd, partial)}</td>
-                        <td className="num" style={{ paddingRight: 18 }}>
+                        </Table.Cell>
+                        <Table.Cell>
+                          <span title={partial ? `${e.unknown_cost_runs} runs had model calls with no known price` : undefined}>
+                            {formatCost(e.cost_usd, partial)}
+                          </span>
+                        </Table.Cell>
+                        <Table.Cell>{e.cost_per_success_usd === null ? '–' : formatCost(e.cost_per_success_usd, partial)}</Table.Cell>
+                        <Table.Cell>
                           {formatCost(e.wasted_usd, partial)}
                           {e.cost_usd > 0 ? <div className="sub">{formatPercent(e.wasted_usd / e.cost_usd)} of spend</div> : null}
-                        </td>
-                      </tr>
+                        </Table.Cell>
+                      </Table.Row>
                     );
                   })}
-                </tbody>
-              </table>
+                </Table.Body>
+              </AgentTable>
             </div>
           )}
           <p className="sub" style={{ padding: '8px 18px 14px', margin: 0 }}>
@@ -349,15 +361,18 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
       ) : null}
 
       {agent !== undefined ? (
-        <section className="panel panel-flush" style={{ marginBottom: 16 }} aria-labelledby="checks-h">
-          <div className="section-title">
-            <h2 id="checks-h" className="h-icon">
+        <section className="bindle-surface bindle-surface-flush" style={{ marginBottom: 16 }} aria-labelledby="checks-h">
+          <div className="section-title section-title-rich">
+            <div className="section-title-copy">
+              <h2 id="checks-h" className="h-icon">
+                <CheckCircleIcon />
+                Checks and scores
+              </h2>
+              <span className="sub">{agent} · evaluation results by version · {WINDOW_LABEL[window].toLowerCase()}</span>
+            </div>
+            <RouteButton href="/evals" variant="secondary" size="sm" className="agent-action-button">
               <CheckCircleIcon />
-              Checks and scores
-            </h2>
-            <RouteButton href="/evals" variant="secondary" size="sm">
-              <CheckCircleIcon />
-              Manage checks
+              Configure checks
             </RouteButton>
           </div>
           {checks && !checks.ok ? (
@@ -370,49 +385,51 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
             </div>
           ) : (
             <div style={{ overflowX: 'auto' }}>
-              <table style={{ marginTop: 8 }}>
-                <thead>
-                  <tr>
-                    <th style={{ paddingLeft: 18 }}>Check</th>
+              <AgentTable ariaLabel="Checks and scores" className="mt-2">
+                <Table.Header>
+                    <Table.Column isRowHeader>Check</Table.Column>
                     {(matrix.rows.length ? matrix.versions : scoreVersions).map((v) => (
-                      <th key={v || '(none)'} className="num">
+                      <Table.Column key={v || '(none)'}>
                         {v || 'unversioned'}
-                      </th>
+                      </Table.Column>
                     ))}
-                  </tr>
-                </thead>
-                <tbody>
+                </Table.Header>
+                <Table.Body>
                   {matrix.rows.map((row) => (
-                    <tr key={row.name}>
-                      <td style={{ paddingLeft: 18 }}>{row.name}</td>
+                    <Table.Row key={row.name}>
+                      <Table.Cell>{row.name}</Table.Cell>
                       {row.cells.map((c, i) => {
                         const pr = c ? passRate(c) : null;
                         return (
-                          <td key={i} className="num" title={c ? `${c.passed} passed, ${c.failed} failed, ${c.skipped} skipped` : undefined}>
-                            {pr === null ? '–' : formatPercent(pr)}
-                          </td>
+                          <Table.Cell key={i}>
+                            <span title={c ? `${c.passed} passed, ${c.failed} failed, ${c.skipped} skipped` : undefined}>
+                              {pr === null ? '–' : formatPercent(pr)}
+                            </span>
+                          </Table.Cell>
                         );
                       })}
-                    </tr>
+                    </Table.Row>
                   ))}
                   {scoreNames.map((name) => (
-                    <tr key={`score:${name}`}>
-                      <td style={{ paddingLeft: 18 }}>
+                    <Table.Row key={`score:${name}`}>
+                      <Table.Cell>
                         {name} <span className="badge">score</span>
-                      </td>
+                      </Table.Cell>
                       {(matrix.rows.length ? matrix.versions : scoreVersions).map((v) => {
                         const s = checks!.ok ? checks!.data.scores.find((x) => x.name === name && x.version === v) : undefined;
                         const graded = s ? s.passed + s.failed : 0;
                         return (
-                          <td key={v || '(none)'} className="num" title={s ? `${s.count} scores` : undefined}>
-                            {!s ? '–' : graded ? formatPercent(s.passed / graded) : s.valued ? s.average.toFixed(2) : '–'}
-                          </td>
+                          <Table.Cell key={v || '(none)'}>
+                            <span title={s ? `${s.count} scores` : undefined}>
+                              {!s ? '–' : graded ? formatPercent(s.passed / graded) : s.valued ? s.average.toFixed(2) : '–'}
+                            </span>
+                          </Table.Cell>
                         );
                       })}
-                    </tr>
+                    </Table.Row>
                   ))}
-                </tbody>
-              </table>
+                </Table.Body>
+              </AgentTable>
             </div>
           )}
           <p className="sub" style={{ padding: '8px 18px 14px', margin: 0 }}>
@@ -422,19 +439,21 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
       ) : null}
 
       {agent !== undefined ? (
-        <section className="panel panel-flush" style={{ marginBottom: 16 }} aria-labelledby="topics-h">
-          <div className="section-title">
-            <h2 id="topics-h" className="h-icon">
-              <ChartIcon />
-              What users ask about
-            </h2>
-            <span className="sub">
-              {agent || 'Unnamed agent'} · compared with the {PREVIOUS[window]}{' '}
-              <Help>
-                Words in users&apos; messages (the last user message sent to the model, or the agent&apos;s input) that appear in a clearly larger share of runs
-                than in the period before, or that are new. Each run counts once. Needs content capture on.
-              </Help>
-            </span>
+        <section className="bindle-surface bindle-surface-flush" style={{ marginBottom: 16 }} aria-labelledby="topics-h">
+          <div className="section-title section-title-rich">
+            <div className="section-title-copy">
+              <h2 id="topics-h" className="h-icon">
+                <ChartIcon />
+                What users ask about
+              </h2>
+              <span className="sub">
+                {agent || 'Unnamed agent'} · compared with the {PREVIOUS[window]}{' '}
+                <Help>
+                  Words in users&apos; messages (the last user message sent to the model, or the agent&apos;s input) that appear in a clearly larger share of runs
+                  than in the period before, or that are new. Each run counts once. Needs content capture on.
+                </Help>
+              </span>
+            </div>
           </div>
           {!topics?.ok ? (
             <div style={{ padding: 18 }}>{topics ? <ApiErrorPanel error={topics.error} /> : null}</div>
@@ -448,25 +467,23 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
                 </p>
               ) : null}
               <div style={{ overflowX: 'auto' }}>
-                <table style={{ marginTop: 8 }}>
-                  <thead>
-                    <tr>
-                      <th style={{ paddingLeft: 18 }}>Topic</th>
-                      <th>Change</th>
-                      <th style={{ paddingRight: 18 }}>Example runs</th>
-                    </tr>
-                  </thead>
-                  <tbody>
+                <AgentTable ariaLabel="User topics" className="mt-2">
+                  <Table.Header>
+                      <Table.Column isRowHeader>Topic</Table.Column>
+                      <Table.Column>Change</Table.Column>
+                      <Table.Column>Example runs</Table.Column>
+                  </Table.Header>
+                  <Table.Body>
                     {topicList.map((t) => (
-                      <tr key={t.term}>
-                        <td style={{ paddingLeft: 18 }}>
+                      <Table.Row key={t.term}>
+                        <Table.Cell>
                           <b>{t.term}</b>{' '}
                           <span className={`badge${t.kind === 'new' ? ' badge-warn' : ''}`} style={{ marginLeft: 6 }}>
                             {t.kind === 'new' ? 'New' : 'Rising'}
                           </span>
-                        </td>
-                        <td>{t.detail}</td>
-                        <td style={{ paddingRight: 18 }}>
+                        </Table.Cell>
+                        <Table.Cell>{t.detail}</Table.Cell>
+                        <Table.Cell>
                           {t.examples.length === 0 ? (
                             <span className="sub">–</span>
                           ) : (
@@ -479,11 +496,11 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
                               </span>
                             ))
                           )}
-                        </td>
-                      </tr>
+                        </Table.Cell>
+                      </Table.Row>
                     ))}
-                  </tbody>
-                </table>
+                  </Table.Body>
+                </AgentTable>
               </div>
             </>
           )}
@@ -493,13 +510,15 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
         </section>
       ) : null}
 
-      <section className="panel panel-flush" aria-labelledby="tools-h">
-        <div className="section-title">
-          <h2 id="tools-h" className="h-icon">
-            <LayersIcon />
-            Tools
-          </h2>
-          <span className="sub">All agents · most failures first</span>
+      <section className="bindle-surface bindle-surface-flush" aria-labelledby="tools-h">
+        <div className="section-title section-title-rich">
+          <div className="section-title-copy">
+            <h2 id="tools-h" className="h-icon">
+              <LayersIcon />
+              Tools
+            </h2>
+            <span className="sub">All agents · most failures first · {WINDOW_LABEL[window].toLowerCase()}</span>
+          </div>
         </div>
         {!tools.ok ? (
           <div style={{ padding: 18 }}>
@@ -509,28 +528,26 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
           <div className="empty">No tool calls in this period.</div>
         ) : (
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ marginTop: 8 }}>
-              <thead>
-                <tr>
-                  <th style={{ paddingLeft: 18 }}>Tool</th>
-                  <th className="num">Calls</th>
-                  <th className="num">Failed</th>
-                  <th className="num">
+            <AgentTable ariaLabel="Tool performance" className="mt-2">
+              <Table.Header>
+                  <Table.Column isRowHeader>Tool</Table.Column>
+                  <Table.Column>Calls</Table.Column>
+                  <Table.Column>Failed</Table.Column>
+                  <Table.Column>
                     Bad arguments <Help>Failures whose error mentions invalid arguments, a missing parameter or schema validation: the model misread the tool.</Help>
-                  </th>
-                  <th className="num">p50 / p95</th>
-                  <th className="num">
+                  </Table.Column>
+                  <Table.Column>p50 / p95</Table.Column>
+                  <Table.Column>
                     Result size <Help>Average and largest result. Large results are carried in every later prompt.</Help>
-                  </th>
-                  <th style={{ paddingRight: 18 }}>Most common error</th>
-                </tr>
-              </thead>
-              <tbody>
+                  </Table.Column>
+                  <Table.Column>Most common error</Table.Column>
+              </Table.Header>
+              <Table.Body>
                 {tools.data.tools.map((t) => {
                   const flags = toolFlags(t);
                   return (
-                    <tr key={t.tool_name}>
-                      <td className="truncate" style={{ paddingLeft: 18 }}>
+                    <Table.Row key={t.tool_name}>
+                      <Table.Cell className="truncate">
                         {t.sample_trace_id ? (
                           <Link href={`/traces/${t.sample_trace_id}?step=${t.sample_step_id}`}>
                             <b>{t.tool_name}</b>
@@ -547,20 +564,20 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
                             </span>
                           ))}
                         </div>
-                      </td>
-                      <td className="num">{formatCount(t.calls)}</td>
-                      <td className="num">{t.failures ? `${formatCount(t.failures)} (${formatPercent(t.failures / t.calls)})` : '0'}</td>
-                      <td className="num">{formatCount(t.argument_errors)}</td>
-                      <td className="num">
+                      </Table.Cell>
+                      <Table.Cell>{formatCount(t.calls)}</Table.Cell>
+                      <Table.Cell>{t.failures ? `${formatCount(t.failures)} (${formatPercent(t.failures / t.calls)})` : '0'}</Table.Cell>
+                      <Table.Cell>{formatCount(t.argument_errors)}</Table.Cell>
+                      <Table.Cell>
                         {formatDuration(t.p50_ms)} / {formatDuration(t.p95_ms)}
-                      </td>
-                      <td className="num">{t.max_output_bytes ? `${fmtBytes(Math.round(t.avg_output_bytes))} / ${fmtBytes(t.max_output_bytes)}` : '–'}</td>
-                      <td style={{ paddingRight: 18 }}>{t.top_error ? <code style={{ fontSize: 12 }}>{t.top_error}</code> : <span className="sub">–</span>}</td>
-                    </tr>
+                      </Table.Cell>
+                      <Table.Cell>{t.max_output_bytes ? `${fmtBytes(Math.round(t.avg_output_bytes))} / ${fmtBytes(t.max_output_bytes)}` : '–'}</Table.Cell>
+                      <Table.Cell>{t.top_error ? <code style={{ fontSize: 12 }}>{t.top_error}</code> : <span className="sub">–</span>}</Table.Cell>
+                    </Table.Row>
                   );
                 })}
-              </tbody>
-            </table>
+              </Table.Body>
+            </AgentTable>
           </div>
         )}
         <p className="sub" style={{ padding: '8px 18px 14px', margin: 0 }}>
@@ -568,6 +585,6 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
         </p>
       </section>
       </div>
-    </>
+    </div>
   );
 }

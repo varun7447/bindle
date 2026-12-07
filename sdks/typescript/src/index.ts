@@ -37,6 +37,20 @@ export { Cassette, RecordedToolError, UnrecordedCallError, type CassetteOptions,
 export const VERSION = '0.1.0';
 const TRACER = 'bindle';
 const MAX_CAPTURE = 16 * 1024;
+export type LifecycleState =
+  | 'queued'
+  | 'running'
+  | 'waiting_for_approval'
+  | 'waiting_for_event'
+  | 'resumed'
+  | 'completed'
+  | 'failed'
+  | 'cancelled'
+  | 'expired';
+const LIFECYCLE_STATES: ReadonlySet<LifecycleState> = new Set<LifecycleState>([
+  'queued', 'running', 'waiting_for_approval', 'waiting_for_event',
+  'resumed', 'completed', 'failed', 'cancelled', 'expired',
+]);
 
 export interface InitOptions {
   /** Ingest key (bd_live_...). Default: BINDLE_API_KEY. */
@@ -573,6 +587,40 @@ export function contextToken(): string | undefined {
     return makeToken(trace.getActiveSpan()?.spanContext(), state.cfg?.agent, session.getStore());
   } catch {
     return undefined;
+  }
+}
+
+/** Record a durable execution lifecycle transition on the current run. */
+export function lifecycle(state: LifecycleState, opts: { reason?: string; ref?: string } = {}): boolean {
+  try {
+    if (!LIFECYCLE_STATES.has(state)) return false;
+    const span = trace.getActiveSpan();
+    const spanContext = span?.spanContext();
+    if (!span || !spanContext || !spanContext.traceId) return false;
+    const attributes: Attributes = { 'bindle.lifecycle.state': state };
+    if (opts.reason) attributes['bindle.lifecycle.reason'] = opts.reason.slice(0, MAX_CAPTURE);
+    if (opts.ref) attributes['bindle.lifecycle.ref'] = opts.ref.slice(0, 256);
+    span.addEvent('bindle.execution.lifecycle', attributes);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Create a durable approval request associated with the current run. */
+export function requestApproval(title: string, opts: { reason?: string; ref?: string } = {}): boolean {
+  try {
+    const cleanTitle = title.trim();
+    const span = trace.getActiveSpan();
+    const spanContext = span?.spanContext();
+    if (!cleanTitle || !span || !spanContext || !spanContext.traceId) return false;
+    const attributes: Attributes = { 'bindle.approval.title': cleanTitle.slice(0, 200) };
+    if (opts.reason) attributes['bindle.approval.reason'] = opts.reason.slice(0, 2048);
+    if (opts.ref) attributes['bindle.approval.ref'] = opts.ref.slice(0, 256);
+    span.addEvent('bindle.execution.approval_requested', attributes);
+    return true;
+  } catch {
+    return false;
   }
 }
 

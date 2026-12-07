@@ -1,4 +1,4 @@
-import { Link } from '@heroui/react';
+import Link from 'next/link';
 import type { ButtonProps } from '@heroui/react';
 import { buttonVariants } from '@heroui/styles';
 import type { ReactNode } from 'react';

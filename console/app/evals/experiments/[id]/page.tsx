@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Card } from '@heroui/react';
 import { Breadcrumbs } from '@heroui/react';
 import { RouteButton } from '@/components/RouteButton';
 import { notFound } from 'next/navigation';
@@ -15,7 +16,7 @@ export const dynamic = 'force-dynamic';
 
 function Metrics({ label, metrics }: { label: string; metrics: Awaited<ReturnType<typeof api.experiment>> extends infer T ? T extends { baseline: infer B } ? B : never : never }) {
   return (
-    <div className="panel">
+    <div className="bindle-surface">
       <h2>{label} <span className="mono">{metrics.version || 'unversioned'}</span></h2>
       <div className="metric-grid">
         <div><span className="sub">Runs</span><b>{formatCount(metrics.runs)}</b></div>
@@ -41,7 +42,7 @@ export default async function ExperimentPage({ params }: { params: Promise<{ id:
   const attestation = exp.ok ? await settle(api.experimentAttestation(id)) : undefined;
 
   return (
-    <>
+    <div className="heroui-quality-route">
       <PageHeader
         icon={<CheckCircleIcon />}
         eyebrow="Release confidence"
@@ -65,7 +66,7 @@ export default async function ExperimentPage({ params }: { params: Promise<{ id:
             <Metrics label="Baseline" metrics={exp.data.baseline} />
             <Metrics label="Candidate" metrics={exp.data.candidate} />
           </div>
-          <section className="panel" style={{ marginTop: 16 }}>
+          <Card variant="default" style={{ marginTop: 16 }}>
             <h2>Gate tolerances</h2>
             <p className="sub">Pass-rate drop: {formatPercent(exp.data.max_pass_rate_drop)} · Cost increase: {formatPercent(exp.data.max_cost_increase)} · Duration increase: {formatPercent(exp.data.max_duration_increase)}</p>
             <p className="sub">Evidence SHA-256: <code style={{ overflowWrap: 'anywhere' }}>{exp.data.evidence_sha256}</code></p>
@@ -81,8 +82,8 @@ export default async function ExperimentPage({ params }: { params: Promise<{ id:
                 {exp.data.approval.comment || 'No note was added.'}
               </div>
             ) : null}
-          </section>
-          <section className="panel" style={{ marginTop: 16 }} aria-labelledby="attestation-heading">
+          </Card>
+          <Card variant="default" style={{ marginTop: 16 }} aria-labelledby="attestation-heading">
             <div className="section-title">
               <div>
                 <h2 id="attestation-heading">Release attestation</h2>
@@ -100,10 +101,10 @@ export default async function ExperimentPage({ params }: { params: Promise<{ id:
             ) : (
               <p className="sub">Generate the attestation in CI with <code>bindle-proof attest</code>, then attach it through the authenticated API. The private signing key never enters Bindle.</p>
             )}
-          </section>
+          </Card>
         </>
       )}
       </div>
-    </>
+    </div>
   );
 }

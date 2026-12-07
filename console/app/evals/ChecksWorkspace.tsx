@@ -1,12 +1,21 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Button, Card, Checkbox, Input } from '@heroui/react';
+import { Button, Card, Checkbox } from '@heroui/react';
 import type { Scorer } from '@/lib/evals';
 import { describeScorer } from '@/lib/evals';
 import { TanStackDataTable } from '@/components/TanStackDataTable';
 import { RouteButton } from '@/components/RouteButton';
-import { BulkCheckActions, CheckButtons, EditCheckForm, NewCheckDialog } from './Forms';
+import { CheckCircleIcon } from '@/components/Icons';
+import { BulkCheckActions, EditCheckForm, NewCheckDialog } from './Forms';
+
+function CheckHelp({ children }: { children: string }) {
+  return (
+    <span className="help" tabIndex={0} role="note" aria-label={children}>
+      ?<span className="help-text">{children}</span>
+    </span>
+  );
+}
 
 function SelectCheckbox({
   selected,
@@ -18,59 +27,54 @@ function SelectCheckbox({
   onChange: (selected: boolean) => void;
 }) {
   return (
-    <Checkbox
-      variant="secondary"
-      isSelected={selected}
-      onChange={onChange}
-      aria-label={label}
-      className="table-selection-checkbox"
-    >
-      <Checkbox.Content>
-        <Checkbox.Control>
-          <Checkbox.Indicator />
-        </Checkbox.Control>
-      </Checkbox.Content>
-    </Checkbox>
+    <span className="table-selection-checkbox">
+      <Checkbox
+        variant="secondary"
+        isSelected={selected}
+        onChange={onChange}
+        aria-label={label}
+      >
+        <Checkbox.Content>
+          <Checkbox.Control>
+            <Checkbox.Indicator />
+          </Checkbox.Control>
+        </Checkbox.Content>
+      </Checkbox>
+    </span>
   );
 }
 
 export function ChecksHeaderActions({ agents, canEdit }: { agents: string[]; canEdit: boolean }) {
-  const [creating, setCreating] = useState(false);
-
   return (
-    <>
-      <div className="checks-list-head-actions">
-        <RouteButton href="/console-api/scorers/export" variant="secondary" size="sm" className="quality-action-button">
-          Export
-        </RouteButton>
-        {canEdit ? (
-          <Button size="sm" variant="primary" className="quality-action-button" onPress={() => setCreating(true)}>
-            Create check
-          </Button>
-        ) : null}
-      </div>
-      {creating ? <NewCheckDialog agents={agents} onClose={() => setCreating(false)} /> : null}
-    </>
+    <div className="checks-list-head-actions">
+      <RouteButton href="/console-api/scorers/export" variant="secondary" size="sm" className="quality-action-button">
+        Export
+      </RouteButton>
+      {canEdit ? (
+        <NewCheckDialog
+          agents={agents}
+          trigger={(
+            <Button type="button" size="sm" variant="primary" className="quality-action-button">
+              Create check
+            </Button>
+          )}
+        />
+      ) : null}
+    </div>
   );
 }
 
 export function ChecksWorkspace({ scorers, agents, canEdit }: { scorers: Scorer[]; agents: string[]; canEdit: boolean }) {
   const [selectedId, setSelectedId] = useState('');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
-  const [query, setQuery] = useState('');
-  const [status, setStatus] = useState<'all' | 'on' | 'off'>('all');
-  const visibleScorers = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    return scorers.filter((scorer) => {
-      const matchesQuery = !needle || `${scorer.name} ${describeScorer(scorer)} ${scorer.agent}`.toLowerCase().includes(needle);
-      const matchesStatus = status === 'all' || (status === 'on' ? scorer.enabled : !scorer.enabled);
-      return matchesQuery && matchesStatus;
-    });
-  }, [query, scorers, status]);
+  const visibleScorers = useMemo(() => scorers, [scorers]);
   const selected = scorers.find((scorer) => scorer.id === selectedId);
   const selectedVisibleIds = visibleScorers.filter((scorer) => selectedIds.has(scorer.id)).map((scorer) => scorer.id);
-  const allVisibleSelected = visibleScorers.length > 0 && selectedVisibleIds.length === visibleScorers.length;
   const clearSelection = () => setSelectedIds(new Set());
+  const openForEdit = (id: string) => {
+    setSelectedId(id);
+    setSelectedIds(new Set([id]));
+  };
   const toggleSelection = (id: string, checked: boolean) => {
     setSelectedIds((current) => {
       const next = new Set(current);
@@ -83,7 +87,7 @@ export function ChecksWorkspace({ scorers, agents, canEdit }: { scorers: Scorer[
     () => [
       {
         id: 'selection',
-        header: 'Select',
+        header: '',
         accessor: () => '',
         width: '44px',
         cell: (scorer: Scorer) => (
@@ -100,18 +104,17 @@ export function ChecksWorkspace({ scorers, agents, canEdit }: { scorers: Scorer[
         accessor: (scorer: Scorer) => scorer.name,
         width: 'minmax(220px, 1.35fr)',
         cell: (scorer: Scorer) => (
-          <button
+          <Button
             type="button"
+            variant="ghost"
             className="check-table-name"
-            onClick={() => {
-              setSelectedId(scorer.id);
-            }}
+            onPress={() => openForEdit(scorer.id)}
             aria-haspopup="dialog"
             aria-label={`Open ${scorer.name} for editing`}
           >
             <strong>{scorer.name}</strong>
             <span>{scorer.kind}</span>
-          </button>
+          </Button>
         ),
       },
       {
@@ -131,32 +134,16 @@ export function ChecksWorkspace({ scorers, agents, canEdit }: { scorers: Scorer[
       {
         id: 'status',
         header: 'Status',
-        accessor: (scorer: Scorer) => (scorer.enabled ? 'On' : 'Off'),
+        accessor: (scorer: Scorer) => (scorer.enabled ? 'Enabled' : 'Disabled'),
         width: '90px',
         cell: (scorer: Scorer) => (
           <span className={`check-status-pill ${scorer.enabled ? 'is-on' : 'is-off'}`}>
-            {scorer.enabled ? 'On' : 'Off'}
+            {scorer.enabled ? 'Enabled' : 'Disabled'}
           </span>
         ),
       },
-      {
-        id: 'actions',
-        header: 'Actions',
-        accessor: () => '',
-        width: 'minmax(280px, 1fr)',
-        kind: 'actions' as const,
-        sortable: false,
-        cell: (scorer: Scorer) => (
-          <CheckButtons
-            id={scorer.id}
-            enabled={scorer.enabled}
-            canEdit={canEdit}
-            onEdit={() => setSelectedId(scorer.id)}
-          />
-        ),
-      },
     ],
-    [canEdit, selectedIds],
+    [selectedIds],
   );
 
   useEffect(() => {
@@ -176,49 +163,13 @@ export function ChecksWorkspace({ scorers, agents, canEdit }: { scorers: Scorer[
   return (
     <div className="checks-workspace checks-workspace-list">
       <section className="checks-list-pane" aria-labelledby="checks-table-title">
-        <div className="checks-list-tools">
-          <Input
-            variant="secondary"
-            fullWidth
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search checks"
-            aria-label="Search checks"
-          />
-          <select value={status} onChange={(event) => setStatus(event.target.value as 'all' | 'on' | 'off')} aria-label="Filter checks by status">
-            <option value="all">All statuses</option>
-            <option value="on">On</option>
-            <option value="off">Off</option>
-          </select>
-        </div>
         {canEdit && selectedVisibleIds.length > 0 ? (
-          <BulkCheckActions ids={selectedVisibleIds} onClear={clearSelection} />
+          <BulkCheckActions
+            ids={selectedVisibleIds}
+            onClear={clearSelection}
+            onEdit={selectedVisibleIds.length === 1 ? () => setSelectedId(selectedVisibleIds[0]!) : undefined}
+          />
         ) : null}
-        {canEdit && visibleScorers.length > 0 ? (
-          <div className="checks-selection-tools">
-            <Button
-              type="button"
-              variant="tertiary"
-              size="sm"
-              onPress={() => {
-                if (allVisibleSelected) {
-                  setSelectedIds((current) => {
-                    const next = new Set(current);
-                    visibleScorers.forEach((scorer) => next.delete(scorer.id));
-                    return next;
-                  });
-                } else {
-                  setSelectedIds((current) => new Set([...current, ...visibleScorers.map((scorer) => scorer.id)]));
-                }
-              }}
-            >
-              {allVisibleSelected ? 'Clear visible' : 'Select visible'}
-            </Button>
-            {selectedIds.size > selectedVisibleIds.length ? <span className="sub">Filtered selections remain selected.</span> : null}
-          </div>
-        ) : null}
-
         {scorers.length === 0 ? <div className="checks-empty">No checks yet.</div> : visibleScorers.length === 0 ? (
           <div className="checks-empty">No checks match this filter.</div>
         ) : (
@@ -226,7 +177,9 @@ export function ChecksWorkspace({ scorers, agents, canEdit }: { scorers: Scorer[
             data={visibleScorers}
             columns={columns}
             rowKey={(scorer) => scorer.id}
+            getRowClassName={(scorer) => selectedIds.has(scorer.id) ? 'is-selected' : undefined}
             ariaLabel="Configured checks"
+            showCollectionToolbar={false}
           />
         )}
       </section>
@@ -239,7 +192,13 @@ export function ChecksWorkspace({ scorers, agents, canEdit }: { scorers: Scorer[
               <h3>Edit {selected.name}</h3>
               <p>Changes apply to future evaluations and do not rewrite existing results.</p>
             </div>
-            <Button type="button" variant="tertiary" size="sm" onPress={() => setSelectedId('')}>
+            <Button
+              type="button"
+              variant="tertiary"
+              size="sm"
+              className="quality-action-button"
+              onPress={() => setSelectedId('')}
+            >
               Close
             </Button>
           </div>

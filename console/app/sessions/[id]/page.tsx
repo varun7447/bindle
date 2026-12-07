@@ -42,7 +42,7 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
       {!res.ok ? (
         <ApiErrorPanel error={res.error} />
       ) : (
-        <section className="panel stack" aria-label="Conversation">
+        <section className="bindle-surface stack" aria-label="Conversation">
           {res.data.truncated ? <div className="sub">Showing the first 200 turns.</div> : null}
           {res.data.turns.map((t, i) => {
             const user = userText(t.input);

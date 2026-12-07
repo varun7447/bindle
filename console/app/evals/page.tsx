@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { Card } from '@heroui/react';
+import { Table } from '@heroui/react';
 import { CheckCircleIcon, LayersIcon } from '@/components/Icons';
+import { ConsoleTable } from '@/components/ConsoleTable';
 import { ApiErrorPanel, Help, settle } from '@/components/ui';
 import { RouteButton } from '@/components/RouteButton';
 import { api } from '@/lib/api';
@@ -54,9 +56,6 @@ export default async function EvalsPage() {
                   Checks
                   <Help>Deterministic checks grade preserved runs without calling a model. Use them to define the pass/fail contract for a release.</Help>
                 </h2>
-                <span className="sub">
-                  {scorers.ok ? `${scorers.data.scorers.length} configured` : 'Configuration unavailable'}
-                </span>
               </div>
               <ChecksHeaderActions agents={agents} canEdit={canEdit} />
             </div>
@@ -103,34 +102,32 @@ export default async function EvalsPage() {
               canEdit ? <NewDatasetForm empty /> : <div className="empty">No datasets yet. Only owners and admins can create datasets.</div>
             ) : (
               <>
-                <table style={{ marginTop: 8 }}>
-                  <thead>
-                    <tr>
-                      <th style={{ paddingLeft: 18 }}>Dataset</th>
-                      <th className="num">Runs</th>
-                      <th className="num">Last result</th>
-                      <th style={{ paddingRight: 18 }}>Last checked</th>
-                    </tr>
-                  </thead>
-                  <tbody>
+                <ConsoleTable ariaLabel="Datasets" className="quality-table">
+                  <Table.Header>
+                    <Table.Column isRowHeader>Dataset</Table.Column>
+                    <Table.Column className="num">Runs</Table.Column>
+                    <Table.Column className="num">Last result</Table.Column>
+                    <Table.Column>Last checked</Table.Column>
+                  </Table.Header>
+                  <Table.Body>
                     {datasets.data.datasets.map((d) => {
                       const rate = d.last_eval ? overall(d.last_eval.tallies) : null;
                       return (
-                        <tr key={d.id}>
-                          <td style={{ paddingLeft: 18 }}>
+                        <Table.Row key={d.id} id={d.id}>
+                          <Table.Cell>
                             <Link href={`/evals/datasets/${d.id}`}>
                               <b>{d.name}</b>
                             </Link>
                             {d.description ? <div className="sub">{d.description}</div> : null}
-                          </td>
-                          <td className="num">{formatCount(d.items)}</td>
-                          <td className="num">{rate === null ? '–' : `${formatPercent(rate)} passed`}</td>
-                          <td style={{ paddingRight: 18 }}>{d.last_eval ? formatRelative(d.last_eval.created_at, now) : <span className="sub">never</span>}</td>
-                        </tr>
+                          </Table.Cell>
+                          <Table.Cell className="num">{formatCount(d.items)}</Table.Cell>
+                          <Table.Cell className="num">{rate === null ? '–' : `${formatPercent(rate)} passed`}</Table.Cell>
+                          <Table.Cell>{d.last_eval ? formatRelative(d.last_eval.created_at, now) : <span className="sub">never</span>}</Table.Cell>
+                        </Table.Row>
                       );
                     })}
-                  </tbody>
-                </table>
+                  </Table.Body>
+                </ConsoleTable>
               </>
             )}
           </section>

@@ -5,6 +5,7 @@ const VIEWS = [
   { href: '/evidence-map', label: 'Evidence map', detail: 'Trace proof to release', icon: 'layers' },
   { href: '/evals/datasets', label: 'Datasets', detail: 'Preserve and re-check runs', icon: 'layers' },
   { href: '/evals/experiments', label: 'Experiment room', detail: 'Compare versions', icon: 'chart' },
+  { href: '/evals/policies', label: 'Policies', detail: 'Reusable release gates', icon: 'shield' },
 ] as const;
 
 export function EvalsNav({ current }: { current: (typeof VIEWS)[number]['href'] }) {

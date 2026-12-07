@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Table } from '@heroui/react';
 import { CheckCircleIcon, GearIcon, LayersIcon } from '@/components/Icons';
 import { ApiErrorPanel, Help } from '@/components/ui';
 import type { Settled } from '@/components/ui';
@@ -6,6 +7,7 @@ import { formatCount, formatPercent } from '@/lib/format';
 import { leadGrade, outcomeLabel, type GradingResponse, type OutcomeSettings } from '@/lib/grading';
 import { problemHref } from '@/lib/outcomes';
 import { RouteButton } from '@/components/RouteButton';
+import { AgentTable } from './AgentTable';
 
 // "Was it actually right?" on the Agents page (feature outcome_grading): what
 // happened in the business after each version's runs, next to its evals.
@@ -24,15 +26,20 @@ export function Grading({
   const grades = grading.ok ? grading.data.grades : [];
   const lead = leadGrade(grades);
   return (
-    <section className="panel panel-flush" style={{ marginBottom: 16 }} aria-labelledby="grading-h">
-      <div className="section-title">
-        <h2 id="grading-h" className="h-icon">
-          <CheckCircleIcon />
-          Was it actually right?
-        </h2>
-        <RouteButton href="/settings/outcomes" variant="secondary" size="sm">
+    <section className="bindle-surface bindle-surface-flush" style={{ marginBottom: 16 }} aria-labelledby="grading-h">
+      <div className="section-title section-title-rich">
+        <div className="section-title-copy">
+          <h2 id="grading-h" className="h-icon">
+            <CheckCircleIcon />
+            Was it actually right?
+          </h2>
+          <span className="sub">
+            {agent} · business outcomes by version · {window === '24h' ? 'last 24 hours' : window === '7d' ? 'last 7 days' : 'last 30 days'}
+          </span>
+        </div>
+        <RouteButton href="/settings/outcomes" variant="secondary" size="sm" className="agent-action-button">
           <GearIcon />
-          Outcome settings
+          Configure outcomes
         </RouteButton>
       </div>
       {!grading.ok ? (
@@ -55,41 +62,39 @@ export function Grading({
             </p>
           ) : null}
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ marginTop: 8 }}>
-              <thead>
-                <tr>
-                  <th style={{ paddingLeft: 18 }}>Version</th>
-                  <th className="num">Runs</th>
-                  <th className="num">
+            <AgentTable ariaLabel="Outcome grading by version" className="mt-2">
+              <Table.Header>
+                  <Table.Column isRowHeader>Version</Table.Column>
+                  <Table.Column>Runs</Table.Column>
+                  <Table.Column>
                     Passed evals <Help>Runs with at least one check or score result where none failed, out of runs that had results.</Help>
-                  </th>
-                  <th className="num">
+                  </Table.Column>
+                  <Table.Column>
                     Reversed <Help>Runs with a reversal outcome (such as a ticket reopened), reported by the agent or later by your business system.</Help>
-                  </th>
-                  <th className="num" style={{ paddingRight: 18 }}>
+                  </Table.Column>
+                  <Table.Column>
                     Outcome-graded success <Help>Runs where no step failed, no outcome failed and nothing was reversed, even if every eval passed.</Help>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
+                  </Table.Column>
+              </Table.Header>
+              <Table.Body>
                 {grades.map((g) => (
-                  <tr key={g.version || '(none)'}>
-                    <td style={{ paddingLeft: 18 }}>
+                  <Table.Row key={g.version || '(none)'}>
+                    <Table.Cell>
                       <b>{g.version || 'unversioned'}</b>
-                    </td>
-                    <td className="num">{formatCount(g.runs)}</td>
-                    <td className="num">{g.evaluated_runs ? formatPercent(g.passed_evals / g.evaluated_runs) : '–'}</td>
-                    <td className="num">
+                    </Table.Cell>
+                    <Table.Cell>{formatCount(g.runs)}</Table.Cell>
+                    <Table.Cell>{g.evaluated_runs ? formatPercent(g.passed_evals / g.evaluated_runs) : '–'}</Table.Cell>
+                    <Table.Cell>
                       {formatCount(g.reversed)}
                       {g.runs ? <div className="sub">{formatPercent(g.reversed / g.runs)}</div> : null}
-                    </td>
-                    <td className="num" style={{ paddingRight: 18 }}>
+                    </Table.Cell>
+                    <Table.Cell>
                       {formatPercent(g.success_rate)}
-                    </td>
-                  </tr>
+                    </Table.Cell>
+                  </Table.Row>
                 ))}
-              </tbody>
-            </table>
+              </Table.Body>
+            </AgentTable>
           </div>
           {grades.some((g) => g.reversed_runs.length > 0) ? (
             <div style={{ padding: '12px 18px 14px' }}>

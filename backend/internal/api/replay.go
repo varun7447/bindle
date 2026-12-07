@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"github.com/bindle-ai/bindle/backend/internal/cassette"
+	"github.com/bindle-ai/bindle/backend/internal/arena"
 	"github.com/bindle-ai/bindle/backend/internal/ratelimit"
 	"github.com/bindle-ai/bindle/backend/internal/replay"
 	"github.com/bindle-ai/bindle/backend/internal/sdkconfig"
@@ -227,6 +228,7 @@ func (s *Server) replayMatrix(w http.ResponseWriter, r *http.Request) {
 		OutputChanged *bool          `json:"output_changed,omitempty"`
 	}
 	out := make([]matrixResult, 0, len(results))
+	candidates := make([]arena.Candidate, 0, len(results))
 	outputs := make(map[[32]byte]struct{}, len(results))
 	changedVariants := 0
 	for i, item := range results {
@@ -240,8 +242,14 @@ func (s *Server) replayMatrix(w http.ResponseWriter, r *http.Request) {
 			}
 			outputs[sha256.Sum256([]byte(item.Result.Output))] = struct{}{}
 		}
+		candidates = append(candidates, arena.Candidate{
+			ID: row.ID, Label: row.Label, Result: row.Result, Error: row.Error,
+			CostUSD: row.CostUSD, CostKnown: row.CostKnown,
+			OutputChanged: row.OutputChanged != nil && *row.OutputChanged,
+		})
 		out = append(out, row)
 	}
+	arenaSummary := arena.Summarize(orig.DurationMs, orig.CostUSD, orig.CostKnown, candidates)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"results": out,
 		"original": map[string]any{
@@ -252,6 +260,7 @@ func (s *Server) replayMatrix(w http.ResponseWriter, r *http.Request) {
 			"changed_variants": changedVariants,
 			"distinct_outputs": len(outputs),
 		},
+		"arena_summary":    arenaSummary,
 		"policy_impact":   "unknown",
 		"tool_coverage":   toolCoverage,
 		"tool_calls_used": toolCallsUsed,

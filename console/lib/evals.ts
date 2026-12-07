@@ -122,6 +122,56 @@ export interface Experiment {
   created_at: string;
 }
 
+export interface ReleasePolicyRules {
+  require_evaluations?: boolean;
+  require_contract?: boolean;
+  require_outcomes?: boolean;
+  require_approval?: boolean;
+  require_no_drift?: boolean;
+  require_process_safety?: boolean;
+  require_recoverability?: boolean;
+}
+
+export interface PolicyProfile {
+  schema: string;
+  name: string;
+  rules: ReleasePolicyRules;
+}
+
+export interface ReleasePolicy {
+  id: string;
+  name: string;
+  version: number;
+  schema: string;
+  description?: string;
+  rules: ReleasePolicyRules;
+  owner: string;
+  expires_at?: string;
+  created_by?: string;
+  created_at: string;
+}
+
+export interface ReleasePolicyException {
+  id: string;
+  policy_id: string;
+  scope: string;
+  reason: string;
+  expires_at: string;
+  approved_by: string;
+  created_by?: string;
+  created_at: string;
+}
+
+export interface ReleasePolicyEvaluation {
+  policy: ReleasePolicy;
+  proof_id: string;
+  decision: 'passed' | 'blocked' | 'exceptioned';
+  gate_passed: boolean;
+  failures: { rule: string; reason: string }[];
+  available_exceptions: ReleasePolicyException[];
+  applied_exception?: ReleasePolicyException;
+}
+
 export interface ReleaseAttestation {
   schema: string;
   attestation_id: string;

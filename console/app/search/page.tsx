@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Button, Checkbox, Input, ListBox, Select } from '@heroui/react';
 import { SearchIcon } from '@/components/Icons';
 import { RunsTabs } from '@/components/RunsTabs';
 import { ApiErrorPanel, KindChip, StatusBadge, settle } from '@/components/ui';
@@ -9,7 +10,7 @@ import { formatRelative, formatTime } from '@/lib/format';
 import { WINDOWS, asWindow, one } from '@/lib/ids';
 import { segments } from '@/lib/search';
 import { PageHeader } from '@/components/PageHeader';
-import { EmptyState } from '@/components/DesignSystem';
+import { EmptyState, FilterBar } from '@/components/DesignSystem';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,7 +27,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const now = Date.now();
 
   return (
-    <>
+    <div className="operations-page">
       <PageHeader
         icon={<SearchIcon />}
         eyebrow="Operations"
@@ -39,23 +40,22 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         }
         meta={<RunsTabs current="/search" />}
       />
-      <form className="filters" method="get" action="/search" role="search">
-        <input name="q" defaultValue={q} placeholder='e.g. chargeback, "order not found", timeout -retry' aria-label="Search" style={{ width: 380 }} maxLength={200} autoFocus />
-        <select name="range" defaultValue={window} aria-label="Time range">
-          {WINDOWS.map((w) => (
-            <option key={w} value={w}>
-              Last {w}
-            </option>
-          ))}
-        </select>
-        <input name="agent" placeholder="Agent" defaultValue={agent ?? ''} aria-label="Agent" maxLength={256} />
-        <label className="inline" style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 13 }}>
-          <input type="checkbox" name="failed" value="1" defaultChecked={failed} /> Failed steps only
-        </label>
-        <button type="submit" className="btn btn-primary">
-          Search
-        </button>
-      </form>
+      <FilterBar>
+        <form className="filters" method="get" action="/search" role="search">
+          <Input name="q" defaultValue={q} placeholder='e.g. chargeback, "order not found", timeout -retry' aria-label="Search" className="search-query-input" maxLength={200} autoFocus variant="secondary" />
+          <Select name="range" defaultSelectedKey={window} aria-label="Time range" variant="secondary">
+            <Select.Trigger><Select.Value /><Select.Indicator /></Select.Trigger>
+            <Select.Popover><ListBox>
+              {WINDOWS.map((w) => <ListBox.Item key={w} id={w} textValue={`Last ${w}`}>Last {w}<ListBox.ItemIndicator /></ListBox.Item>)}
+            </ListBox></Select.Popover>
+          </Select>
+          <Input name="agent" placeholder="Agent" defaultValue={agent ?? ''} aria-label="Agent" maxLength={256} variant="secondary" />
+          <Checkbox name="failed" value="1" defaultSelected={failed} variant="secondary">
+            <Checkbox.Content><Checkbox.Control><Checkbox.Indicator /></Checkbox.Control>Failed steps only</Checkbox.Content>
+          </Checkbox>
+          <Button type="submit" variant="primary">Search</Button>
+        </form>
+      </FilterBar>
       {!q ? (
         <EmptyState
           icon={<SearchIcon />}
@@ -71,7 +71,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           description={`No runs match “${q}” in the ${window === '24h' ? 'last 24 hours' : `last ${window}`}.`}
         />
       ) : (
-        <section className="panel panel-flush">
+        <section className="bindle-surface bindle-surface-flush">
           <div className="section-title">
             <h2>
               {res!.data.hits.length} run{res!.data.hits.length === 1 ? '' : 's'}
@@ -112,6 +112,6 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           </ul>
         </section>
       )}
-    </>
+    </div>
   );
 }

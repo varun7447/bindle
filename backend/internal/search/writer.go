@@ -492,6 +492,16 @@ func (w *Writer) Maintain(ctx context.Context, interval time.Duration) {
 		} else if n > 0 {
 			w.logger().Info("deleted expired trace rollups", "count", n)
 		}
+		if w.Payloads != nil {
+			cutoff := w.now().Add(-w.retention())
+			if n, err := w.Payloads.DeleteBefore(ctx, cutoff); err != nil {
+				if ctx.Err() == nil {
+					w.logger().Error("payload retention failed", "err", err)
+				}
+			} else if n > 0 {
+				w.logger().Info("deleted expired payload objects", "count", n)
+			}
+		}
 	}
 	run()
 	t := time.NewTicker(interval)

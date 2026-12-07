@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Button, Card, Disclosure, Table } from '@heroui/react';
 import { buttonVariants } from '@heroui/styles';
 import { parseSkillRef } from '@/lib/shipping';
 import { AlertIcon, ChartIcon, HistoryIcon, TraceIcon } from '@/components/Icons';
@@ -27,6 +28,11 @@ import { RunActions } from './RunActions';
 import { IncidentActions } from './IncidentActions';
 import { PageHeader } from '@/components/PageHeader';
 import { BindleBreadcrumbs } from '@/components/DesignSystem';
+import { TurnHealthPanel } from '@/components/TurnHealthPanel';
+import { ExecutionLifecyclePanel } from '@/components/ExecutionLifecyclePanel';
+import { TraceGraphPanel } from '@/components/TraceGraphPanel';
+import { MemoryProfilePanel } from '@/components/MemoryProfilePanel';
+import { memoryProfile } from '@/lib/memory';
 
 export default async function TracePage({
   params,
@@ -41,22 +47,25 @@ export default async function TracePage({
   if (!res.ok) {
     if (res.error instanceof ApiError && (res.error.status === 404 || res.error.status === 400)) notFound();
     return (
-      <>
+      <div className="heroui-quality-route">
         <TraceHead id={id} />
         <ApiErrorPanel error={res.error} />
-      </>
+      </div>
     );
   }
   const { trace, steps, truncated } = res.data;
   const wf = buildWaterfall(steps);
   const story = buildStory(trace, steps);
   const ctx = contextProfile(steps);
-  const [datasets, linkRes, stop, me, outcomeRes] = await Promise.all([
+  const memory = memoryProfile(steps);
+  const [datasets, linkRes, stop, me, outcomeRes, lifecycleRes, graphRes] = await Promise.all([
     settle(api.datasets()),
     settle(api.traceLinks(id)),
     settle(api.runStop(id)),
     settle(api.me()),
     settle(api.traceOutcomes(id)),
+    settle(api.traceLifecycle(id)),
+    settle(api.traceGraph(id)),
   ]);
   const links = linkRes.ok ? linkRes.data.links : [];
   const linkGroups = groupLinks(links);
@@ -73,9 +82,9 @@ export default async function TracePage({
   );
 
   return (
-    <>
+    <div className="heroui-quality-route">
       <TraceHead id={id} />
-      <section className="panel story" style={{ marginBottom: 16 }} aria-labelledby="story-h">
+      <Card className="story" variant="default" style={{ marginBottom: 16 }} aria-labelledby="story-h">
         <div className="story-head">
           <StatusBadge status={trace.status} />
           <h2 id="story-h">{story.headline}</h2>
@@ -91,15 +100,7 @@ export default async function TracePage({
               Compare
             </Link>
             <AddToDataset traceId={id} datasets={datasets.ok ? datasets.data.datasets.map((d) => ({ id: d.id, name: d.name })) : []} />
-            <details className="action-menu">
-              <summary className={`${buttonVariants({ variant: 'outline', size: 'sm' })} run-action-button`}>
-                <AlertIcon />
-                Incident
-              </summary>
-              <div className="action-menu-panel">
-                <IncidentActions traceId={id} agent={trace.agent || 'agent'} summary={handoff} />
-              </div>
-            </details>
+            <IncidentActions traceId={id} agent={trace.agent || 'agent'} summary={handoff} />
           </span>
           {story.firstFailureId && story.firstFailureId !== selectedId ? (
             <Link
@@ -169,9 +170,14 @@ export default async function TracePage({
             </span>
           ) : null}
         </div>
-      </section>
+      </Card>
 
-      <section className="panel contract-panel" aria-labelledby="contract-heading">
+      <TurnHealthPanel run={trace} steps={steps} />
+      {lifecycleRes.ok ? <ExecutionLifecyclePanel lifecycle={lifecycleRes.data} /> : null}
+      {graphRes.ok && graphRes.data.nodes.length > 1 ? <TraceGraphPanel graph={graphRes.data} /> : null}
+      {memory ? <MemoryProfilePanel profile={memory} traceId={id} /> : null}
+
+      <Card className="contract-panel" variant="default" aria-labelledby="contract-heading">
         <div className="contract-heading">
           <div>
             <div className="sub">Agent contract evidence</div>
@@ -211,10 +217,10 @@ export default async function TracePage({
         <div className="sub contract-footnote">
           Contract evidence is observational: it reports what this trace proves and never turns an inferred signal into a verdict.
         </div>
-      </section>
+      </Card>
 
       {outcomeRes?.ok ? (
-        <section className="panel outcome-lineage-panel" aria-labelledby="outcome-lineage-heading">
+        <Card className="outcome-lineage-panel" variant="default" aria-labelledby="outcome-lineage-heading">
           <div className="contract-heading">
             <div>
               <div className="sub">Business outcome evidence</div>
@@ -239,18 +245,22 @@ export default async function TracePage({
           ) : (
             <p className="sub">No payload-bearing outcome is attached to this run. Pending and unmatched events remain visible in Settings → Outcomes until they can be attributed.</p>
           )}
-        </section>
+        </Card>
       ) : null}
 
       {linkGroups.length ? (
-        <details className="panel evidence-panel" style={{ marginBottom: 16 }}>
-          <summary className="evidence-summary">
-            <span className="evidence-title">Linked runs</span>
-            <span className="sub">
-              {links.length} related run{links.length === 1 ? '' : 's'}
-            </span>
-          </summary>
-          <div className="story evidence-content">
+        <Disclosure className="bindle-surface evidence-panel" style={{ marginBottom: 16 }}>
+          <Disclosure.Heading>
+            <Button slot="trigger" variant="tertiary" className="evidence-summary">
+              <span className="evidence-title">Linked runs</span>
+              <span className="sub">
+                {links.length} related run{links.length === 1 ? '' : 's'}
+              </span>
+              <Disclosure.Indicator />
+            </Button>
+          </Disclosure.Heading>
+          <Disclosure.Content>
+            <Disclosure.Body className="story evidence-content">
             <ul className="story-lines">
               {linkGroups.flatMap((g) =>
                 g.links.map((l) => (
@@ -270,18 +280,19 @@ export default async function TracePage({
                 )),
               )}
             </ul>
-          </div>
-        </details>
+            </Disclosure.Body>
+          </Disclosure.Content>
+        </Disclosure>
       ) : null}
 
       {ctx ? (
-        <details className="panel evidence-panel" style={{ marginBottom: 16 }}>
-          <summary className="evidence-summary">
-            <span className="evidence-title">Context and cache</span>
-            <span className="sub">
-              {formatCount(ctx.calls.length)} LLM calls · {Math.round(ctx.cacheRate * 100)}% cached
-            </span>
-          </summary>
+        <Card className="context-cache-card" variant="default" aria-labelledby="context-cache-heading">
+          <div className="context-cache-heading">
+            <div>
+              <div className="sub">Prompt and cache evidence</div>
+              <h2 id="context-cache-heading" className="evidence-title">Context and cache</h2>
+            </div>
+          </div>
           <div className="story evidence-content">
             <div className="ctx-stats">
               <span>
@@ -320,7 +331,7 @@ export default async function TracePage({
               </ul>
             ) : null}
           </div>
-        </details>
+        </Card>
       ) : null}
 
       {truncated ? (
@@ -333,7 +344,7 @@ export default async function TracePage({
       ) : null}
 
       <div className="trace-layout">
-        <section className="panel wf" aria-label="Waterfall">
+        <Card className="wf" variant="default" aria-label="Waterfall">
           <div className="legend">
             {kinds.map((k) => (
               <KindChip key={k} type={k} />
@@ -389,9 +400,9 @@ export default async function TracePage({
             })}
           </div>
           {wf.rows.length === 0 ? <div className="empty">This trace has no steps.</div> : null}
-        </section>
+        </Card>
 
-        <aside className="panel detail" aria-label="Step detail">
+        <Card className="detail" variant="default" aria-label="Step detail">
           {!detail ? (
             <div className="empty">Select a step.</div>
           ) : !detail.ok ? (
@@ -399,9 +410,9 @@ export default async function TracePage({
           ) : (
             <StepPanel step={detail.data.step} summary={steps.find((s) => s.step_id === selectedId)} />
           )}
-        </aside>
+        </Card>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -565,25 +576,36 @@ function StepPanel({ step, summary }: { step: StepDetail; summary?: StepSummary 
       ) : null}
 
       {attrs.length > 0 ? (
-        <details>
-          <summary className="sub" style={{ cursor: 'pointer' }}>
-            Attributes ({attrs.length})
-          </summary>
-          <table style={{ marginTop: 8 }}>
-            <tbody>
-              {attrs.map(([k, v]) => (
-                <tr key={k}>
-                  <td className="mono sub" style={{ whiteSpace: 'nowrap' }}>
-                    {k}
-                  </td>
-                  <td className="mono" style={{ overflowWrap: 'anywhere' }}>
-                    {v}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </details>
+        <Disclosure>
+          <Disclosure.Heading>
+            <Button slot="trigger" variant="tertiary" className="trace-attributes-trigger">
+              Attributes ({attrs.length})
+              <Disclosure.Indicator />
+            </Button>
+          </Disclosure.Heading>
+          <Disclosure.Content>
+            <Disclosure.Body className="trace-attributes-content">
+              <Table className="trace-attributes-table" variant="secondary">
+                <Table.ScrollContainer>
+                  <Table.Content aria-label="Step attributes">
+                    <Table.Header>
+                      <Table.Column isRowHeader>Attribute</Table.Column>
+                      <Table.Column>Value</Table.Column>
+                    </Table.Header>
+                    <Table.Body>
+                      {attrs.map(([k, v]) => (
+                        <Table.Row key={k}>
+                          <Table.Cell className="mono sub">{k}</Table.Cell>
+                          <Table.Cell className="mono trace-attribute-value">{v}</Table.Cell>
+                        </Table.Row>
+                      ))}
+                    </Table.Body>
+                  </Table.Content>
+                </Table.ScrollContainer>
+              </Table>
+            </Disclosure.Body>
+          </Disclosure.Content>
+        </Disclosure>
       ) : null}
 
       {step.links.length > 0 ? (

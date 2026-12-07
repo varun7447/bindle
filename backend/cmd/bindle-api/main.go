@@ -108,22 +108,25 @@ func run(log *slog.Logger) error {
 		return err
 	}
 	srvAPI := &api.Server{
-		Store:    &search.Store{Client: client, Names: search.Names{Prefix: os.Getenv("BINDLE_SEARCH_PREFIX")}, Payloads: blobs, Log: log},
-		Sessions: sessions,
-		Keys:     keyStore(store),
-		Config:   configStore(store),
-		Alerting: alertingStore(store),
-		Evals:    evalStore(store),
-		Reviews:  store,
-		Stops:    stopStore(store),
-		Features: featureLister(controlDB),
-		Ledger:   ledgerReader(controlDB),
+		Store:     &search.Store{Client: client, Names: search.Names{Prefix: os.Getenv("BINDLE_SEARCH_PREFIX")}, Payloads: blobs, Log: log},
+		Sessions:  sessions,
+		Keys:      keyStore(store),
+		Config:    configStore(store),
+		Alerting:  alertingStore(store),
+		Evals:     evalStore(store),
+		Reviews:   store,
+		Stops:     stopStore(store),
+		Lifecycle: executionLifecycleStore(store),
+		Approvals: approvalStore(store),
+		Features:  featureLister(controlDB),
+		Ledger:    ledgerReader(controlDB),
 		// Passports are pushed through ingest (management keys); the API
 		// reads them and manages the keys.
 		Passports:        passportStore(store),
 		MgmtKeys:         mgmtKeyStore(store),
 		Outcomes:         outcomeAdmin(store),
 		Proofs:           store,
+		ReleasePolicies:  releasePolicyStore(store),
 		Attestations:     attestationStore(store),
 		EvaluatorResults: evaluatorResultStore(store),
 		DataPlanes:       dataPlaneStore(store),
@@ -168,6 +171,20 @@ func run(log *slog.Logger) error {
 	_ = srv.Shutdown(shutdownCtx)
 	log.Info("bindle-api stopped")
 	return nil
+}
+
+func executionLifecycleStore(s *control.Store) api.ExecutionLifecycleStore {
+	if s == nil {
+		return nil
+	}
+	return s
+}
+
+func approvalStore(s *control.Store) api.ApprovalStore {
+	if s == nil {
+		return nil
+	}
+	return s
 }
 
 func env(k, def string) string {
@@ -287,6 +304,13 @@ func shipStore(s *control.Store) api.ShipStore {
 }
 
 func outcomeAdmin(s *control.Store) api.OutcomeAdmin {
+	if s == nil {
+		return nil
+	}
+	return s
+}
+
+func releasePolicyStore(s *control.Store) api.ReleasePolicyStore {
 	if s == nil {
 		return nil
 	}

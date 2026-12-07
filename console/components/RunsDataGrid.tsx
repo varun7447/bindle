@@ -12,6 +12,7 @@ import {
 } from '@tanstack/react-table';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useMemo, useRef, useState } from 'react';
+import { Button } from '@heroui/react';
 import { formatCost, formatDuration, formatRelative, formatTime } from '@/lib/format';
 import type { Run } from '@/lib/types';
 
@@ -146,10 +147,17 @@ export function RunsDataGrid({ runs, now }: { runs: Run[]; now: number }) {
               const align = header.column.columnDef.meta?.align;
               return (
                 <div key={header.id} role="columnheader" aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : 'none'} className={align === 'right' ? 'data-grid-cell num' : 'data-grid-cell'}>
-                  <button type="button" className="data-grid-sort" onClick={header.column.getToggleSortingHandler()} aria-label={`Sort by ${String(header.column.columnDef.header)}`}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="data-grid-sort"
+                    onPress={() => header.column.toggleSorting()}
+                    aria-label={`Sort by ${String(header.column.columnDef.header)}`}
+                  >
                     {flexRender(header.column.columnDef.header, header.getContext())}
                     <span className={`data-grid-sort-icon ${sorted ? 'is-sorted' : ''}`} aria-hidden="true">{sorted === 'asc' ? '↑' : sorted === 'desc' ? '↓' : '↕'}</span>
-                  </button>
+                  </Button>
                 </div>
               );
             })}

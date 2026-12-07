@@ -1,6 +1,4 @@
-import Link from 'next/link';
-import { Card } from '@heroui/react';
-import { buttonVariants } from '@heroui/styles';
+import { Button, Card, Input, Label, ListBox, Select } from '@heroui/react';
 import { RunsTabs } from '@/components/RunsTabs';
 import { CheckCircleIcon, LayersIcon, RunsIcon, XCircleIcon } from '@/components/Icons';
 import { ApiErrorPanel, RunsTable, settle } from '@/components/ui';
@@ -9,6 +7,7 @@ import { WINDOWS, WINDOW_MS, asWindow, one } from '@/lib/ids';
 import { requireSession } from '@/lib/auth';
 import { PageHeader } from '@/components/PageHeader';
 import { FilterBar } from '@/components/DesignSystem';
+import { RouteButton } from '@/components/RouteButton';
 
 type SP = Record<string, string | string[] | undefined>;
 
@@ -44,7 +43,7 @@ export default async function RunsPage({ searchParams }: { searchParams: Promise
   );
 
   return (
-    <>
+    <div className="operations-page">
       <PageHeader
         icon={<RunsIcon />}
         eyebrow="Operations"
@@ -56,39 +55,42 @@ export default async function RunsPage({ searchParams }: { searchParams: Promise
       <div className="filters runs-filter-layout">
         <div className="runs-status-tabs" role="group" aria-label="Status">
           {STATUSES.map(({ value, label, icon: Icon }) => (
-            <Link
+            <RouteButton
               key={value}
               href={hrefWith(filters, { status: value || undefined })}
-              className={buttonVariants({ variant: (status ?? '') === value ? 'primary' : 'secondary', size: 'sm' })}
+              variant={(status ?? '') === value ? 'primary' : 'secondary'}
+              size="sm"
               aria-current={(status ?? '') === value ? 'true' : undefined}
             >
               <Icon />
               {label}
-            </Link>
+            </RouteButton>
           ))}
         </div>
         <form className="filters" style={{ margin: 0 }} method="get" action="/runs" aria-label="Filter runs">
           {status ? <input type="hidden" name="status" value={status} /> : null}
-          <select name="range" defaultValue={range} aria-label="Time range">
-            {WINDOWS.map((w) => (
-              <option key={w} value={w}>
-                Last {w}
-              </option>
-            ))}
-          </select>
-          <input name="agent" placeholder="Agent" defaultValue={agent ?? ''} aria-label="Agent" maxLength={256} />
-          <input name="environment" placeholder="Environment" defaultValue={environment ?? ''} aria-label="Environment" maxLength={256} />
-          <button type="submit" className={buttonVariants({ variant: 'primary', size: 'sm' })}>Apply</button>
+          <Select className="compact-filter-select" name="range" defaultSelectedKey={range} aria-label="Time range" variant="secondary">
+            <Select.Trigger><Select.Value /><Select.Indicator /></Select.Trigger>
+            <Select.Popover className="runs-select-popover"><ListBox>
+              {WINDOWS.map((w) => (
+                <ListBox.Item key={w} id={w} textValue={`Last ${w}`}>
+                  <Label>Last {w}</Label>
+                  <ListBox.ItemIndicator />
+                </ListBox.Item>
+              ))}
+            </ListBox></Select.Popover>
+          </Select>
+          <Input name="agent" placeholder="Agent" defaultValue={agent ?? ''} aria-label="Agent" maxLength={256} variant="secondary" />
+          <Input name="environment" placeholder="Environment" defaultValue={environment ?? ''} aria-label="Environment" maxLength={256} variant="secondary" />
+          <Button type="submit" size="sm" variant="primary" className="runs-apply-button">Apply</Button>
           {status || agent || environment || range !== '24h' ? (
-            <Link href="/runs" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
-              Clear filters
-            </Link>
+            <RouteButton href="/runs" variant="outline" size="sm" className="runs-clear-button">Clear filters</RouteButton>
           ) : null}
         </form>
       </div>
       </FilterBar>
 
-      <Card className="panel panel-flush heroui-operations-card" variant="default">
+      <Card className="bindle-card-flush heroui-operations-card" variant="default">
         {!res.ok ? (
           <ApiErrorPanel error={res.error} />
         ) : (
@@ -96,19 +98,19 @@ export default async function RunsPage({ searchParams }: { searchParams: Promise
             <RunsTable runs={res.data.runs} now={Date.now()} />
             <div className="filters" style={{ padding: '12px 18px', margin: 0, justifyContent: 'flex-end', borderTop: '1px solid var(--border)' }}>
               {cursor ? (
-                  <Link className={buttonVariants({ variant: 'secondary', size: 'sm' })} href={hrefWith(filters, {})}>
+                  <RouteButton variant="secondary" size="sm" href={hrefWith(filters, {})}>
                   ← Newest
-                </Link>
+                  </RouteButton>
               ) : null}
               {res.data.next_cursor ? (
-                <Link className={buttonVariants({ variant: 'secondary', size: 'sm' })} href={hrefWith(filters, { cursor: res.data.next_cursor, to: to.toISOString() })}>
+                <RouteButton variant="secondary" size="sm" href={hrefWith(filters, { cursor: res.data.next_cursor, to: to.toISOString() })}>
                   Older →
-                </Link>
+                </RouteButton>
               ) : null}
             </div>
           </>
         )}
       </Card>
-    </>
+    </div>
   );
 }

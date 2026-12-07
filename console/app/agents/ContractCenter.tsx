@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { Card } from '@heroui/react';
 import { CheckCircleIcon, LayersIcon } from '@/components/Icons';
 import { ApiErrorPanel, settle } from '@/components/ui';
@@ -6,6 +5,7 @@ import { api } from '@/lib/api';
 import type { AgentChecks } from '@/lib/evals';
 import type { GradingResponse } from '@/lib/grading';
 import { contractCoverage } from '@/lib/contract-coverage';
+import { RouteButton } from '@/components/RouteButton';
 import { PassportPreflight } from './PassportPreflight';
 
 function State({ tone, children }: { tone: 'good' | 'warning' | 'muted'; children: React.ReactNode }) {
@@ -49,7 +49,9 @@ export async function ContractCenter({
           </h2>
           <span className="sub">What Bindle can currently prove about this agent. Missing evidence stays explicit.</span>
         </div>
-        <Link className="contract-center-link" href="/evals">Review evidence</Link>
+        <RouteButton href="/evals" variant="secondary" size="sm" className="agent-action-button">
+          Review evidence
+        </RouteButton>
       </div>
 
       {passport && !passport.ok ? (

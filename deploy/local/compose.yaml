@@ -109,6 +109,35 @@ services:
       setup:
         condition: service_completed_successfully
 
+  gateway:
+    profiles: ["gateway"]
+    build:
+      context: ../../backend
+      args:
+        GOPROXY: ${BINDLE_GOPROXY:-direct}
+    entrypoint: ["/bindle-gateway"]
+    ports:
+      - "127.0.0.1:8090:8090"
+    environment:
+      BINDLE_GATEWAY_LISTEN: ":8090"
+      BINDLE_GATEWAY_OPENAI_URL: ${BINDLE_GATEWAY_OPENAI_URL:-}
+      BINDLE_GATEWAY_ANTHROPIC_URL: ${BINDLE_GATEWAY_ANTHROPIC_URL:-}
+      BINDLE_CONTROL_DB_URL: postgres://bindle_ingest:${BINDLE_CONTROL_INGEST_PASSWORD:?run deploy/local/dev-env.sh}@postgres:5432/bindle?sslmode=disable
+      BINDLE_PRICING_FILE: /etc/bindle/pricing.json
+      BINDLE_GATEWAY_SINK: opensearch
+      <<: *search
+      BINDLE_SEARCH_USER: bindle_writer
+      BINDLE_SEARCH_PASSWORD: ${BINDLE_SEARCH_WRITER_PASSWORD:?run deploy/local/dev-env.sh}
+      BINDLE_PAYLOAD_STORE: file:///data/payloads
+      BINDLE_GATEWAY_MAX_CALLS_PER_HOUR: ${BINDLE_GATEWAY_MAX_CALLS_PER_HOUR:-0}
+      BINDLE_GATEWAY_MAX_REQUEST_BYTES_HOUR: ${BINDLE_GATEWAY_MAX_REQUEST_BYTES_HOUR:-0}
+      BINDLE_GATEWAY_MAX_SPEND_USD_HOUR: ${BINDLE_GATEWAY_MAX_SPEND_USD_HOUR:-0}
+    volumes:
+      - payloads:/data/payloads
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+
   api:
     build:
       context: ../../backend

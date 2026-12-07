@@ -21,6 +21,7 @@ import (
 
 	"github.com/bindle-ai/bindle/backend/internal/correlate"
 	"github.com/bindle-ai/bindle/backend/internal/cost"
+	"github.com/bindle-ai/bindle/backend/internal/lifecycle"
 	"github.com/bindle-ai/bindle/backend/internal/model"
 	"github.com/bindle-ai/bindle/backend/internal/otlp"
 	"github.com/bindle-ai/bindle/backend/internal/redact"
@@ -40,6 +41,76 @@ type Normalizer struct {
 	Prices          *cost.Table
 	Redactor        *redact.Redactor
 	MaxPayloadBytes int // input/output/reasoning cap; default 32 KiB
+}
+
+// LifecycleEvent is the redacted control-plane portion of a
+// bindle.execution.lifecycle span event. Content from the span is never
+// copied into it.
+type LifecycleEvent struct {
+	TraceID string
+	State   lifecycle.State
+	Reason  string
+	Ref     string
+}
+
+type ApprovalRequestEvent struct {
+	TraceID string
+	Title   string
+	Reason  string
+	Ref     string
+}
+
+// LifecycleEvents extracts valid lifecycle events without trusting arbitrary
+// attributes as state transitions. Invalid states are retained in the trace
+// as ordinary OTel data but are not promoted to control-plane state.
+func LifecycleEvents(s model.Span) []LifecycleEvent {
+	var out []LifecycleEvent
+	for _, event := range s.Events {
+		if event.Name != "bindle.execution.lifecycle" {
+			continue
+		}
+		state, err := lifecycle.ParseState(str(event.Attributes, "bindle.lifecycle.state"))
+		if err != nil {
+			continue
+		}
+		out = append(out, LifecycleEvent{
+			TraceID: s.TraceID,
+			State:   state,
+			Reason:  clip(str(event.Attributes, "bindle.lifecycle.reason"), 2048),
+			Ref:     clip(str(event.Attributes, "bindle.lifecycle.ref"), 256),
+		})
+	}
+	return out
+}
+
+func ApprovalRequestEvents(s model.Span) []ApprovalRequestEvent {
+	var out []ApprovalRequestEvent
+	for _, event := range s.Events {
+		if event.Name != "bindle.execution.approval_requested" {
+			continue
+		}
+		title := clip(str(event.Attributes, "bindle.approval.title"), 200)
+		if title == "" {
+			continue
+		}
+		out = append(out, ApprovalRequestEvent{
+			TraceID: s.TraceID,
+			Title:   title,
+			Reason:  clip(str(event.Attributes, "bindle.approval.reason"), 2000),
+			Ref:     clip(str(event.Attributes, "bindle.approval.ref"), 256),
+		})
+	}
+	return out
+}
+
+func clip(s string, n int) string {
+	if n <= 0 || len(s) <= n {
+		return s
+	}
+	for n > 0 && (s[n]&0xC0) == 0x80 {
+		n--
+	}
+	return s[:n]
 }
 
 // Keys pulled into first-class fields; everything else lands in Attributes.

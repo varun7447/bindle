@@ -63,6 +63,13 @@ func TestReplayMatrixIsBoundedAndDoesNotPersistKeys(t *testing.T) {
 	if summary["changed_variants"] != float64(2) || summary["distinct_outputs"] != float64(2) {
 		t.Fatalf("behavioral summary = %#v", summary)
 	}
+	arena := out["arena_summary"].(map[string]any)
+	if arena["completed"] != float64(2) || arena["failed"] != float64(0) {
+		t.Fatalf("arena summary = %#v", arena)
+	}
+	if arena["lowest_latency_id"] != "one" && arena["lowest_latency_id"] != "two" {
+		t.Fatalf("arena latency leader = %#v", arena["lowest_latency_id"])
+	}
 
 	w, out = send(t, srv.Handler(), http.MethodPost, "/api/traces/"+traceID+"/steps/"+stepID+"/replay-matrix", "tok-a", `{"use_recorded_tools":true,"variants":[
 		{"id":"one","label":"Candidate one","provider":"openai","model":"gpt-one","api_key":"secret-one-123","messages":[{"role":"user","content":"hello"}]},

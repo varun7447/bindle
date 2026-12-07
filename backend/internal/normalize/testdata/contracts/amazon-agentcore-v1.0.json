@@ -1,0 +1,91 @@
+{
+  "version": 1,
+  "framework": "Amazon Bedrock AgentCore",
+  "release": "1.0.0",
+  "cases": [
+    {
+      "name": "gateway-tool-call",
+      "span": {
+        "TraceID": "12121212121212121212121212121212",
+        "SpanID": "1212121212121212",
+        "Name": "AgentCore.Gateway.InvokeTool",
+        "Kind": 2,
+        "ScopeVersion": "1.0.0",
+        "Attributes": {
+          "tool.name": "lookup_order",
+          "gateway.id": "gw-1",
+          "aws.operation.name": "CallTool",
+          "input.value": "{\"order_id\":\"1234\"}",
+          "output.value": "order found"
+        }
+      },
+      "expect": {
+        "type": "tool_call",
+        "status": "success",
+        "framework": "Amazon Bedrock AgentCore",
+        "tool_name": "lookup_order",
+        "output_contains": ["order found"],
+        "attributes_absent": ["input.value", "output.value"]
+      }
+    },
+    {
+      "name": "policy-failure",
+      "span": {
+        "TraceID": "12121212121212121212121212121212",
+        "SpanID": "1212121212121213",
+        "Name": "AgentCore.Policy.AuthorizeAction",
+        "ScopeVersion": "1.0.0",
+        "StatusCode": 2,
+        "StatusMessage": "action denied",
+        "Attributes": {
+          "policy.name": "refund-limit"
+        }
+      },
+      "expect": {
+        "type": "guardrail",
+        "status": "failure",
+        "framework": "Amazon Bedrock AgentCore",
+        "error_message": "action denied"
+      }
+    },
+    {
+      "name": "gateway-target-is-not-duplicate-tool",
+      "span": {
+        "TraceID": "12121212121212121212121212121212",
+        "SpanID": "1212121212121214",
+        "Name": "AgentCore.Gateway.InvokeTool",
+        "Kind": 3,
+        "ScopeVersion": "1.0.0",
+        "Attributes": {
+          "tool.name": "lookup_order",
+          "gateway.id": "gw-1",
+          "aws.operation.name": "CallTool"
+        }
+      },
+      "expect": {
+        "type": "other",
+        "status": "success",
+        "framework": "Amazon Bedrock AgentCore"
+      }
+    },
+    {
+      "name": "identity-content",
+      "span": {
+        "TraceID": "12121212121212121212121212121212",
+        "SpanID": "1212121212121215",
+        "Name": "AgentCore.Identity.GetWorkloadAccessToken",
+        "ScopeVersion": "1.0.0",
+        "Attributes": {
+          "input.value": "request access",
+          "output.value": "token issued"
+        }
+      },
+      "expect": {
+        "type": "other",
+        "framework": "Amazon Bedrock AgentCore",
+        "input_contains": ["request access"],
+        "output_contains": ["token issued"]
+      }
+    }
+  ]
+}

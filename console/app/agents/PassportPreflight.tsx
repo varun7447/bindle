@@ -1,7 +1,7 @@
 'use client';
 
 import { useActionState, useState } from 'react';
-import { Button, Card } from '@heroui/react';
+import { Button, Card, Description, Label, ListBox, Select, TextArea, TextField } from '@heroui/react';
 import { LayersIcon } from '@/components/Icons';
 import { driftLabel } from '@/lib/passports';
 import type { Passport, PassportPreflight as PassportPreflightResult } from '@/lib/passports';
@@ -54,18 +54,25 @@ export function PassportPreflight({ passport }: { passport: Passport }) {
       </div>
       {open ? (
         <form action={action} className="passport-preflight-form">
-          <label>
-            <span className="review-section-label">Passport JSON</span>
-            <textarea name="passport" value={document} onChange={(event) => setDocument(event.target.value)} rows={12} spellCheck={false} />
-          </label>
-          <label>
-            <span className="review-section-label">History window</span>
-            <select name="window" defaultValue="7d">
-              <option value="24h">Last 24 hours</option>
-              <option value="7d">Last 7 days</option>
-              <option value="30d">Last 30 days</option>
-            </select>
-          </label>
+          <TextField name="passport" className="w-full" value={document} onChange={setDocument}>
+            <Label>Passport JSON</Label>
+            <TextArea rows={12} spellCheck={false} />
+            <Description>Review the proposed contract before scanning retained evidence.</Description>
+          </TextField>
+          <Select name="window" defaultSelectedKey="7d" className="w-full max-w-64" variant="secondary">
+            <Label>History window</Label>
+            <Select.Trigger>
+              <Select.Value />
+              <Select.Indicator />
+            </Select.Trigger>
+            <Select.Popover>
+              <ListBox>
+                <ListBox.Item id="24h" textValue="Last 24 hours">Last 24 hours<ListBox.ItemIndicator /></ListBox.Item>
+                <ListBox.Item id="7d" textValue="Last 7 days">Last 7 days<ListBox.ItemIndicator /></ListBox.Item>
+                <ListBox.Item id="30d" textValue="Last 30 days">Last 30 days<ListBox.ItemIndicator /></ListBox.Item>
+              </ListBox>
+            </Select.Popover>
+          </Select>
           <Button type="submit" variant="primary" isDisabled={pending}>{pending ? 'Scanning…' : 'Scan history'}</Button>
           {state.kind === 'error' ? <p className="notice notice-error" role="alert">{state.message}</p> : null}
           {state.kind === 'result' ? <Result result={state.preflight} /> : null}

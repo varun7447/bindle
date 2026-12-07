@@ -1,5 +1,7 @@
 import { ApiErrorPanel, settle } from '@/components/ui';
+import { ConsoleTable } from '@/components/ConsoleTable';
 import { SettingsSectionHeader } from '@/components/SettingsSectionHeader';
+import { Card, Table } from '@heroui/react';
 import { ApiError, api } from '@/lib/api';
 import { one } from '@/lib/ids';
 import { requireSession } from '@/lib/auth';
@@ -38,7 +40,43 @@ export default async function PricesPage({ searchParams }: { searchParams: Promi
             </div>
           ) : null}
           <form id="aws-region" method="get" action="/settings/prices" />
-          <PricesForm data={prices.data} models={models.ok ? models.data.models : []} canEdit={canEdit} aws={aws} />
+          <Card className="settings-surface-card settings-surface-card-flush" variant="default" aria-labelledby="prices-h">
+            <div className="section-title settings-resource-header">
+              <div>
+                <h2 id="prices-h">Workspace prices</h2>
+                <span className="sub">{prices.data.prices.length} configured · USD per million tokens</span>
+              </div>
+              <PricesForm data={prices.data} models={models.ok ? models.data.models : []} canEdit={canEdit} aws={aws} />
+            </div>
+            {prices.data.prices.length === 0 ? (
+              <div className="empty">No workspace prices configured yet. Add a model price to replace list-price estimates.</div>
+            ) : (
+              <div style={{ overflowX: 'auto' }}>
+                <ConsoleTable ariaLabel="Workspace model prices">
+                  <Table.Header>
+                    <Table.Column isRowHeader>Provider</Table.Column>
+                    <Table.Column>Model</Table.Column>
+                    <Table.Column>Input / MTok</Table.Column>
+                    <Table.Column>Output / MTok</Table.Column>
+                    <Table.Column>Cached input</Table.Column>
+                    <Table.Column>Note</Table.Column>
+                  </Table.Header>
+                  <Table.Body>
+                    {prices.data.prices.map((price) => (
+                      <Table.Row key={`${price.provider}/${price.model}`} id={`${price.provider}/${price.model}`}>
+                        <Table.Cell>{price.provider || 'Any provider'}</Table.Cell>
+                        <Table.Cell><code>{price.model}</code></Table.Cell>
+                        <Table.Cell>${price.input_per_mtok}</Table.Cell>
+                        <Table.Cell>${price.output_per_mtok}</Table.Cell>
+                        <Table.Cell>{price.cached_input_per_mtok === null ? 'Unknown' : `$${price.cached_input_per_mtok}`}</Table.Cell>
+                        <Table.Cell><span className="sub">{price.note || '—'}</span></Table.Cell>
+                      </Table.Row>
+                    ))}
+                  </Table.Body>
+                </ConsoleTable>
+              </div>
+            )}
+          </Card>
         </>
       )}
     </>

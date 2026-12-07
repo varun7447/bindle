@@ -1,6 +1,8 @@
 import Link from 'next/link';
+import { Button, Card, Input, Table } from '@heroui/react';
 import { TraceIcon } from '@/components/Icons';
 import { ApiErrorPanel, KindChip, StatusBadge, settle } from '@/components/ui';
+import { RouteButton } from '@/components/RouteButton';
 import { api } from '@/lib/api';
 import { requireSession } from '@/lib/auth';
 import { formatCost, formatDuration, formatRelative } from '@/lib/format';
@@ -54,12 +56,12 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
         <RunCard side="B" run={rb.data.trace} />
       </div>
 
-      <section className="panel story" style={{ marginBottom: 16 }} aria-labelledby="cmp-h">
+      <Card className="story" variant="default" style={{ marginBottom: 16 }} aria-labelledby="cmp-h">
         <div className="story-head">
           <h2 id="cmp-h">How the paths differ</h2>
-          <Link href={`/traces/compare?a=${b}&b=${a}`} className="btn btn-sm" style={{ marginLeft: 'auto' }}>
+          <RouteButton href={`/traces/compare?a=${b}&b=${a}`} variant="secondary" size="sm" className="compare-swap-button">
             Swap A and B
-          </Link>
+          </RouteButton>
         </div>
         <ul className="story-lines">
           {t.summary.map((s, i) => (
@@ -72,38 +74,38 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
           ))}
         </ul>
         {ra.data.truncated || rb.data.truncated ? <div className="sub">Only the first steps of a long run are compared.</div> : null}
-      </section>
+      </Card>
 
-      <section className="panel panel-flush" aria-labelledby="steps-h">
+      <Card className="bindle-card-flush" variant="default" aria-labelledby="steps-h">
         <div className="section-title">
           <h2 id="steps-h">Steps side by side</h2>
           <span className="sub">
             {t.same} in common · {t.onlyA} only in A · {t.onlyB} only in B · {changed} differ
           </span>
         </div>
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ marginTop: 8 }}>
-            <thead>
-              <tr>
-                <th style={{ paddingLeft: 18, width: 40 }}>#</th>
-                <th>Run A</th>
-                <th>Run B</th>
-                <th style={{ paddingRight: 18 }}>Difference</th>
-              </tr>
-            </thead>
-            <tbody>
+        <Table className="trace-compare-table" variant="secondary">
+          <Table.ScrollContainer>
+            <Table.Content aria-label="Compared run steps">
+              <Table.Header>
+                <Table.Column isRowHeader className="num">#</Table.Column>
+                <Table.Column>Run A</Table.Column>
+                <Table.Column>Run B</Table.Column>
+                <Table.Column>Difference</Table.Column>
+              </Table.Header>
+              <Table.Body>
               {t.rows.map((r, i) => (
                 <Row key={i} r={r} i={i} diverge={i === t.divergeAt} a={a} b={b} />
               ))}
-            </tbody>
-          </table>
+              </Table.Body>
+            </Table.Content>
+          </Table.ScrollContainer>
           {t.rows.length === 0 ? <div className="empty">Neither run has steps.</div> : null}
-        </div>
+        </Table>
         <p className="sub" style={{ padding: '8px 18px 14px', margin: 0 }}>
           Steps are matched by type and the tool they call (LLM calls match each other, so a model change shows as a difference). Agent wrapper steps are left out.
           Arguments are compared for the first {MAX_ARG_PAIRS} matched tool calls, when content capture is on.
         </p>
-      </section>
+      </Card>
     </>
   );
 }
@@ -111,13 +113,16 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
 function Row({ r, i, diverge, a, b }: { r: AlignedStep; i: number; diverge: boolean; a: string; b: string }) {
   const tone = r.kind === 'same' ? (r.changes.length ? 'cmp-changed' : '') : r.kind === 'only_a' ? 'cmp-only-a' : 'cmp-only-b';
   return (
-    <tr className={tone} style={diverge ? { boxShadow: 'inset 3px 0 0 var(--warning, #b45309)' } : undefined}>
-      <td className="num sub" style={{ paddingLeft: 18 }}>
+    <Table.Row
+      className={`${tone} trace-compare-row`}
+      style={diverge ? { boxShadow: 'inset 3px 0 0 var(--warning, #b45309)' } : undefined}
+    >
+      <Table.Cell className="num sub">
         {i + 1}
-      </td>
-      <td>{r.a ? <Cell s={r.a} trace={a} /> : <span className="sub">—</span>}</td>
-      <td>{r.b ? <Cell s={r.b} trace={b} /> : <span className="sub">—</span>}</td>
-      <td style={{ paddingRight: 18 }}>
+      </Table.Cell>
+      <Table.Cell>{r.a ? <Cell s={r.a} trace={a} /> : <span className="sub">—</span>}</Table.Cell>
+      <Table.Cell>{r.b ? <Cell s={r.b} trace={b} /> : <span className="sub">—</span>}</Table.Cell>
+      <Table.Cell>
         {diverge ? <div className="badge badge-warn">paths diverge here</div> : null}
         {r.kind === 'only_a' ? <span className="sub">Only in A</span> : r.kind === 'only_b' ? <span className="sub">Only in B</span> : null}
         {r.changes.map((c) => (
@@ -125,8 +130,8 @@ function Row({ r, i, diverge, a, b }: { r: AlignedStep; i: number; diverge: bool
             <b>{c.field}</b> {c.text}
           </div>
         ))}
-      </td>
-    </tr>
+      </Table.Cell>
+    </Table.Row>
   );
 }
 
@@ -147,7 +152,7 @@ function Cell({ s, trace }: { s: StepSummary; trace: string }) {
 
 function RunCard({ side, run }: { side: 'A' | 'B'; run: Run }) {
   return (
-    <section className="panel" aria-label={`Run ${side}`}>
+    <Card variant="default" aria-label={`Run ${side}`}>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <span className="badge">{side}</span>
         <StatusBadge status={run.status} />
@@ -171,7 +176,7 @@ function RunCard({ side, run }: { side: 'A' | 'B'; run: Run }) {
           Cost <b>{formatCost(run.cost_usd, run.cost_partial)}</b>
         </span>
       </div>
-    </section>
+    </Card>
   );
 }
 
@@ -210,17 +215,17 @@ async function Pick({ a, bad }: { a?: string; bad: boolean }) {
           <div>A trace ID is 32 hexadecimal characters.</div>
         </div>
       ) : null}
-      <section className="panel" style={{ marginBottom: 16 }}>
+      <section className="bindle-surface" style={{ marginBottom: 16 }}>
         <form className="filters" method="get" action="/traces/compare">
-          <input name="a" defaultValue={a ?? ''} placeholder="Run A trace ID" aria-label="Run A trace ID" maxLength={32} style={{ width: 300 }} className="mono" />
-          <input name="b" placeholder="Run B trace ID" aria-label="Run B trace ID" maxLength={32} style={{ width: 300 }} className="mono" autoFocus={!!a} />
-          <button type="submit" className="btn btn-primary">
+          <Input name="a" defaultValue={a ?? ''} placeholder="Run A trace ID" aria-label="Run A trace ID" maxLength={32} className="mono" />
+          <Input name="b" placeholder="Run B trace ID" aria-label="Run B trace ID" maxLength={32} className="mono" autoFocus={!!a} />
+          <Button type="submit" variant="primary">
             Compare
-          </button>
+          </Button>
         </form>
       </section>
       {a ? (
-        <section className="panel panel-flush" aria-labelledby="recent-h">
+        <section className="bindle-surface bindle-surface-flush" aria-labelledby="recent-h">
           <div className="section-title">
             <h2 id="recent-h">Or pick a recent run{agent ? ` of ${agent}` : ''}</h2>
           </div>
@@ -231,29 +236,38 @@ async function Pick({ a, bad }: { a?: string; bad: boolean }) {
           ) : runs.length === 0 ? (
             <div className="empty">No other recent runs.</div>
           ) : (
-            <table>
-              <tbody>
-                {runs.map((r) => (
-                  <tr key={r.trace_id}>
-                    <td style={{ paddingLeft: 18 }}>
-                      <StatusBadge status={r.status} />
-                    </td>
-                    <td>
-                      <Link href={`/traces/compare?a=${a}&b=${r.trace_id}`}>
-                        <b>{r.agent || 'Unnamed agent'}</b>
-                        {r.agent_version ? ` · ${r.agent_version}` : ''}
-                      </Link>
-                      <div className="sub mono">{r.trace_id}</div>
-                    </td>
-                    <td className="num">{r.steps} steps</td>
-                    <td className="num">{formatDuration(r.duration_ms)}</td>
-                    <td className="num" style={{ paddingRight: 18 }}>
-                      {formatRelative(r.started_at, now)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <Table className="trace-recent-runs-table" variant="secondary">
+              <Table.ScrollContainer>
+                <Table.Content aria-label="Recent runs">
+                  <Table.Header>
+                    <Table.Column isRowHeader>Status</Table.Column>
+                    <Table.Column>Run</Table.Column>
+                    <Table.Column>Steps</Table.Column>
+                    <Table.Column>Duration</Table.Column>
+                    <Table.Column>Started</Table.Column>
+                  </Table.Header>
+                  <Table.Body>
+                    {runs.map((r) => (
+                      <Table.Row key={r.trace_id}>
+                        <Table.Cell>
+                          <StatusBadge status={r.status} />
+                        </Table.Cell>
+                        <Table.Cell>
+                          <Link href={`/traces/compare?a=${a}&b=${r.trace_id}`}>
+                            <b>{r.agent || 'Unnamed agent'}</b>
+                            {r.agent_version ? ` · ${r.agent_version}` : ''}
+                          </Link>
+                          <div className="sub mono">{r.trace_id}</div>
+                        </Table.Cell>
+                        <Table.Cell className="num">{r.steps} steps</Table.Cell>
+                        <Table.Cell className="num">{formatDuration(r.duration_ms)}</Table.Cell>
+                        <Table.Cell className="num">{formatRelative(r.started_at, now)}</Table.Cell>
+                      </Table.Row>
+                    ))}
+                  </Table.Body>
+                </Table.Content>
+              </Table.ScrollContainer>
+            </Table>
           )}
         </section>
       ) : null}

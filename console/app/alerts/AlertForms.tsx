@@ -1,7 +1,7 @@
 'use client';
 
 import { useActionState, useState } from 'react';
-import { Button } from '@heroui/react';
+import { Button, Checkbox, Input, Label, ListBox, Select, TextField } from '@heroui/react';
 import { SendIcon } from '@/components/Icons';
 import { CHANNEL_KINDS, FEATURE_KINDS, HAS_MIN, RULE_KINDS, WINDOWS, describeRule, incidentStatusLabel, thresholdInput, type AlertRule, type ChannelKind, type IncidentStatus, type RuleKind } from '@/lib/alerting';
 import { channelAction, createChannelAction, createRuleAction, incidentAction, updateRuleAction, type AlertActionState } from './actions';
@@ -58,13 +58,23 @@ function Status({ state }: { state: AlertActionState }) {
 
 function WindowSelect({ value }: { value: number }) {
   return (
-    <select name="window" defaultValue={String(value)} aria-label="Window">
-      {WINDOWS.map((w) => (
-        <option key={w.minutes} value={w.minutes}>
-          {w.label}
-        </option>
-      ))}
-    </select>
+    <Select name="window" defaultSelectedKey={String(value)} aria-label="Window" variant="secondary">
+      <Label className="visually-hidden">Window</Label>
+      <Select.Trigger>
+        <Select.Value />
+        <Select.Indicator />
+      </Select.Trigger>
+      <Select.Popover>
+        <ListBox>
+          {WINDOWS.map((w) => (
+            <ListBox.Item key={w.minutes} id={String(w.minutes)} textValue={w.label}>
+              {w.label}
+              <ListBox.ItemIndicator />
+            </ListBox.Item>
+          ))}
+        </ListBox>
+      </Select.Popover>
+    </Select>
   );
 }
 
@@ -107,18 +117,31 @@ export function NewRuleForm({ features = [], empty = false, placement = 'section
                 <h3 id="create-rule-title">What should Bindle watch?</h3>
                 <p>Rules run once per minute and group repeated signals into an actionable alert.</p>
               </div>
-              <Button type="button" size="sm" variant="secondary" className="alert-action-button" onPress={() => setOpen(false)}>Close</Button>
             </div>
             <form action={action} className="alert-rule-dialog-form">
-              <label>Signal
-                <select name="kind" value={kind} onChange={(e) => setKind(e.target.value as RuleKind)}>
-                  {kinds.map((k) => (
-                    <option key={k.kind} value={k.kind}>
-                      {k.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <Select
+                name="kind"
+                selectedKey={kind}
+                onSelectionChange={(key) => setKind(String(key) as RuleKind)}
+                aria-label="Signal"
+                variant="secondary"
+              >
+                <Label>Signal</Label>
+                <Select.Trigger>
+                  <Select.Value />
+                  <Select.Indicator />
+                </Select.Trigger>
+                <Select.Popover>
+                  <ListBox>
+                    {kinds.map((k) => (
+                      <ListBox.Item key={k.kind} id={k.kind} textValue={k.label}>
+                        {k.label}
+                        <ListBox.ItemIndicator />
+                      </ListBox.Item>
+                    ))}
+                  </ListBox>
+                </Select.Popover>
+              </Select>
               {kind === 'weekly_digest' ? (
                 <>
                   <input type="hidden" name="threshold" value="1" />
@@ -126,21 +149,21 @@ export function NewRuleForm({ features = [], empty = false, placement = 'section
                 </>
               ) : (
                 <>
-                  <label>Threshold
-                    <span className="alert-rule-dialog-value">
-                      <input name="threshold" inputMode="decimal" required placeholder={meta.unit} />
-                      <span className="sub">{meta.unit}</span>
-                    </span>
-                  </label>
-                  <label>Window
+                  <TextField name="threshold" isRequired variant="secondary">
+                    <Label>Threshold</Label>
+                    <Input inputMode="decimal" placeholder={meta.unit} />
+                  </TextField>
+                  <div className="alert-rule-dialog-value">
                     <WindowSelect value={kind === 'cost_regression' ? 1440 : 60} />
-                  </label>
+                    <span className="sub">{meta.unit}</span>
+                  </div>
                 </>
               )}
               {HAS_MIN.includes(kind) ? (
-                <label>Minimum count
-                  <input name="min_runs" inputMode="numeric" placeholder="Optional" />
-                </label>
+                <TextField name="min_runs" variant="secondary">
+                  <Label>Minimum count</Label>
+                  <Input inputMode="numeric" placeholder="Optional" />
+                </TextField>
               ) : null}
               <div className="alert-dialog-help sub">{meta.help}</div>
               <div className="alert-dialog-actions">
@@ -201,27 +224,29 @@ export function RuleRow({ rule, canEdit }: { rule: AlertRule; canEdit: boolean }
               </>
             ) : (
               <>
-                <label>Threshold
-                  <span className="alert-rule-value">
-                    <input name="threshold" defaultValue={thresholdInput(rule.kind, rule.threshold)} inputMode="decimal" aria-label={`Threshold (${meta?.unit ?? ''})`} />
-                    <span className="sub">{meta?.unit}</span>
-                  </span>
-                </label>
-                <label>Window
-                  <WindowSelect value={rule.window_minutes} />
-                </label>
+                <TextField name="threshold" defaultValue={thresholdInput(rule.kind, rule.threshold)} variant="secondary">
+                  <Label>Threshold</Label>
+                  <Input inputMode="decimal" aria-label={`Threshold (${meta?.unit ?? ''})`} />
+                </TextField>
+                <WindowSelect value={rule.window_minutes} />
               </>
             )}
             {HAS_MIN.includes(rule.kind) ? (
-              <label>Minimum count
-                <input name="min_runs" defaultValue={String(rule.min_runs)} inputMode="numeric" aria-label="Minimum runs" />
-              </label>
+              <TextField name="min_runs" defaultValue={String(rule.min_runs)} variant="secondary">
+                <Label>Minimum count</Label>
+                <Input inputMode="numeric" aria-label="Minimum runs" />
+              </TextField>
             ) : null}
           </div>
           <div className="alert-rule-editor-actions">
-            <label className="alert-rule-toggle">
-              <input type="checkbox" name="enabled" defaultChecked={rule.enabled} /> Active
-            </label>
+            <Checkbox name="enabled" defaultSelected={rule.enabled} variant="secondary">
+              <Checkbox.Content>
+                <Checkbox.Control>
+                  <Checkbox.Indicator />
+                </Checkbox.Control>
+                Active
+              </Checkbox.Content>
+            </Checkbox>
             <Button type="submit" size="sm" variant="primary" className="alert-action-button" isDisabled={pending}>{pending ? 'Saving…' : 'Save changes'}</Button>
           </div>
           <div className="alert-rule-editor-status"><Status state={state} /></div>
@@ -273,26 +298,37 @@ export function NewChannelForm({ empty = false, placement = 'section' }: { empty
               <Button type="button" size="sm" variant="secondary" className="alert-action-button" onPress={() => setOpen(false)}>Close</Button>
             </div>
             <form action={action} className="alert-channel-dialog-form">
-              <label>Channel type
-                <select name="kind" value={kind} onChange={(e) => setKind(e.target.value as ChannelKind)}>
-                  {CHANNEL_KINDS.map((k) => (
-                    <option key={k.kind} value={k.kind}>
-                      {k.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>Name
-                <input name="name" placeholder="e.g. #agent-oncall" maxLength={100} />
-              </label>
-              <label className="alert-dialog-target">Destination
-                <input
-                  name="target"
-                  required
-                  type={kind === 'email' ? 'email' : 'url'}
-                  placeholder={meta.placeholder}
-                />
-              </label>
+              <Select
+                name="kind"
+                selectedKey={kind}
+                onSelectionChange={(key) => setKind(String(key) as ChannelKind)}
+                aria-label="Channel type"
+                variant="secondary"
+              >
+                <Label>Channel type</Label>
+                <Select.Trigger>
+                  <Select.Value />
+                  <Select.Indicator />
+                </Select.Trigger>
+                <Select.Popover>
+                  <ListBox>
+                    {CHANNEL_KINDS.map((k) => (
+                      <ListBox.Item key={k.kind} id={k.kind} textValue={k.label}>
+                        {k.label}
+                        <ListBox.ItemIndicator />
+                      </ListBox.Item>
+                    ))}
+                  </ListBox>
+                </Select.Popover>
+              </Select>
+              <TextField name="name" variant="secondary">
+                <Label>Name</Label>
+                <Input placeholder="e.g. #agent-oncall" maxLength={100} />
+              </TextField>
+              <TextField name="target" isRequired type={kind === 'email' ? 'email' : 'url'} variant="secondary">
+                <Label>Destination</Label>
+                <Input placeholder={meta.placeholder} />
+              </TextField>
               <div className="alert-dialog-actions">
                 <Button type="button" variant="secondary" className="alert-action-button" onPress={() => setOpen(false)}>Cancel</Button>
                 <Button type="submit" variant="primary" className="alert-action-button" isDisabled={pending}>
@@ -312,7 +348,16 @@ export function ChannelActions({ id, name, enabled }: { id: string; name: string
   const [state, action, pending] = useActionState(channelAction, idle);
   return (
     <div>
-      <form action={action} style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}>
+      <form
+        action={action}
+        style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}
+        onSubmit={(event) => {
+          const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+          if (submitter?.value === 'delete' && !confirm(`Delete “${name}”? Alerts stop going there.`)) {
+            event.preventDefault();
+          }
+        }}
+      >
         <input type="hidden" name="id" value={id} />
         <Button type="submit" size="sm" variant="secondary" className="alert-action-button" name="op" value="test" isDisabled={pending}>
           Send test
@@ -328,9 +373,6 @@ export function ChannelActions({ id, name, enabled }: { id: string; name: string
           name="op"
           value="delete"
           isDisabled={pending}
-          onClick={(e) => {
-            if (!confirm(`Delete “${name}”? Alerts stop going there.`)) e.preventDefault();
-          }}
         >
           Delete
         </Button>

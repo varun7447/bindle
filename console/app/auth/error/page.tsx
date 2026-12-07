@@ -1,5 +1,5 @@
-import Link from 'next/link';
 import { one } from '@/lib/ids';
+import { RouteButton } from '@/components/RouteButton';
 
 // Fixed messages only: the URL picks one by code, so a crafted link can't
 // put arbitrary text on a Bindle page.
@@ -12,12 +12,12 @@ const MESSAGES: Record<string, string> = {
 export default async function AuthError({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const message = MESSAGES[one((await searchParams).reason) ?? ''] ?? 'Sign-in failed.';
   return (
-    <div className="panel" style={{ maxWidth: 520 }}>
+    <div className="bindle-surface" style={{ maxWidth: 520 }}>
       <h1>Couldn&apos;t sign you in</h1>
       <p className="sub">{message}</p>
-      <Link className="btn btn-primary" href="/auth/login">
+      <RouteButton href="/auth/login" variant="primary">
         Try again
-      </Link>
+      </RouteButton>
     </div>
   );
 }

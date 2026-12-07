@@ -44,7 +44,12 @@ export function Sidebar({ signOut }: { signOut: boolean }) {
   }, []);
 
   const active = (href: string) =>
-    href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`) || (href === '/runs' && path.startsWith('/traces/'));
+    href === '/'
+      ? path === '/'
+      : path === href ||
+        path.startsWith(`${href}/`) ||
+        (href === '/runs' && path.startsWith('/traces/')) ||
+        (href === '/evals' && path.startsWith('/evidence-map'));
 
   const toggleTheme = () => {
     const next: Theme = currentTheme() === 'dark' ? 'light' : 'dark';
@@ -64,7 +69,7 @@ export function Sidebar({ signOut }: { signOut: boolean }) {
       </Link>
       <Button
         type="button"
-        variant="ghost"
+        variant="secondary"
         className="side-search"
         onPress={() => setPalette(true)}
         aria-label="Search or jump to (Ctrl+K)"
@@ -82,14 +87,14 @@ export function Sidebar({ signOut }: { signOut: boolean }) {
         ))}
       </nav>
       <div className="side-foot">
-        <Link href="/settings" className="nav-item" aria-current={active('/settings') ? 'page' : undefined}>
+        <Link href="/settings" className="nav-item side-foot-item" aria-current={active('/settings') ? 'page' : undefined}>
           <GearIcon />
           Settings
         </Link>
         <Button
           type="button"
           variant="ghost"
-          className="side-control"
+          className="side-control side-foot-item"
           onPress={toggleTheme}
           aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
         >
@@ -98,7 +103,7 @@ export function Sidebar({ signOut }: { signOut: boolean }) {
         </Button>
         {signOut ? (
           <form method="post" action="/auth/logout">
-            <Button type="submit" variant="ghost" className="side-control">
+            <Button type="submit" variant="ghost" className="side-control side-foot-item">
               <LogoutIcon />
               Sign out
             </Button>

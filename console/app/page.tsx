@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Card } from '@heroui/react';
+import { Card, Table } from '@heroui/react';
 import { buttonVariants } from '@heroui/styles';
 import { RunsChart } from '@/components/RunsChart';
 import { ActivityIcon, AlertIcon, BotIcon, ChartIcon, ClockIcon, CoinIcon, HomeIcon, LayersIcon } from '@/components/Icons';
@@ -45,10 +45,10 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 
   if (!ov.ok) {
     return (
-      <>
+      <div className="operations-page">
         <Head window={window} />
         <ApiErrorPanel error={ov.error} />
-      </>
+      </div>
     );
   }
   const o = ov.data;
@@ -65,7 +65,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const hasRuns = o.runs > 0;
 
   return (
-    <>
+    <div className="operations-page">
       <Head window={window} />
       {!hasRuns ? (
         <Card className="home-get-started-card" variant="default" aria-labelledby="get-started-h">
@@ -95,7 +95,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         </div>
       </Card>
 
-      <Card className="home-attention-card panel-flush" variant="default" aria-labelledby="attention-h">
+      <Card className="home-attention-card bindle-card-flush" variant="default" aria-labelledby="attention-h">
         <div className="section-title">
           <h2 id="attention-h" className="h-icon"><AlertIcon />Needs attention</h2>
           <span className="sub">{hasRuns ? `Most severe first · ${WINDOW_LABEL[window].toLowerCase()}` : 'Waiting for the first run'}</span>
@@ -196,6 +196,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           <div className="section-title">
             <h2 id="runs-chart" className="h-icon"><ChartIcon />Runs over time</h2>
             <RouteButton href="/runs?status=failed" variant="secondary" size="sm">
+              <AlertIcon />
               Failed runs
             </RouteButton>
           </div>
@@ -210,11 +211,12 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           )}
         </Card>
 
-        <Card className="home-content-card panel-flush" variant="default" aria-labelledby="agents-h">
+        <Card className="home-content-card bindle-card-flush" variant="default" aria-labelledby="agents-h">
           <div className="section-title">
             <h2 id="agents-h" className="h-icon"><BotIcon />Agents</h2>
             <RouteButton href="/agents" variant="secondary" size="sm">
-              Compare versions
+              <BotIcon />
+              View agents
             </RouteButton>
           </div>
           {insights.agents.length === 0 ? (
@@ -224,48 +226,51 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               <span>Connect an agent to see health, latency and failure rate by version.</span>
             </div>
           ) : (
-            <table style={{ marginTop: 8 }}>
-              <thead>
-                <tr>
-                  <th style={{ paddingLeft: 18 }}>Agent</th>
-                  <th className="num">Runs</th>
-                  <th className="num" style={{ paddingRight: 18 }}>
-                    Failed <Help>Share of this agent&apos;s runs that failed.</Help>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {insights.agents.slice(0, 8).map((a) => {
-                  const rate = a.runs ? a.failed_runs / a.runs : 0;
-                  return (
-                    <tr key={a.agent || '(none)'}>
-                      <td className="truncate" style={{ paddingLeft: 18 }}>
-                        <Link href={`/runs?${new URLSearchParams({ ...(window === '24h' ? {} : { range: window }), ...(a.agent ? { agent: a.agent } : {}) })}`}>
-                          {agentLabel(a.agent)}
-                        </Link>
-                        <div className="sub" title={formatTime(a.last_run_start)}>
-                          Last run {formatRelative(a.last_run_start, now)} · p95 {formatDuration(a.p95_run_ms)}
-                        </div>
-                      </td>
-                      <td className="num">{formatCount(a.runs)}</td>
-                      <td className="num" style={{ paddingRight: 18 }}>
-                        <span className="meter" title={`${a.failed_runs} of ${a.runs} runs failed`}>
-                          <span className="meter-track" aria-hidden="true">
-                            <span className="meter-fill" style={{ width: `${rate * 100}%` }} />
-                          </span>
-                          {formatPercent(rate)}
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+            <Table className="home-agents-table" variant="secondary">
+              <Table.ScrollContainer>
+                <Table.Content aria-label="Agent performance">
+                  <Table.Header>
+                    <Table.Column isRowHeader>Agent</Table.Column>
+                    <Table.Column className="text-right">Runs</Table.Column>
+                    <Table.Column className="text-right">
+                      <span className="inline-flex items-center justify-end gap-1">
+                        Failed <Help>Share of this agent&apos;s runs that failed.</Help>
+                      </span>
+                    </Table.Column>
+                  </Table.Header>
+                  <Table.Body>
+                    {insights.agents.slice(0, 8).map((a) => {
+                      const rate = a.runs ? a.failed_runs / a.runs : 0;
+                      return (
+                        <Table.Row key={a.agent || '(none)'}>
+                          <Table.Cell className="truncate">
+                            <Link href={`/runs?${new URLSearchParams({ ...(window === '24h' ? {} : { range: window }), ...(a.agent ? { agent: a.agent } : {}) })}`}>
+                              {agentLabel(a.agent)}
+                            </Link>
+                            <div className="sub" title={formatTime(a.last_run_start)}>
+                              Last run {formatRelative(a.last_run_start, now)} · p95 {formatDuration(a.p95_run_ms)}
+                            </div>
+                          </Table.Cell>
+                          <Table.Cell className="text-right">{formatCount(a.runs)}</Table.Cell>
+                          <Table.Cell className="text-right">
+                            <span className="meter" title={`${a.failed_runs} of ${a.runs} runs failed`}>
+                              <span className="meter-track" aria-hidden="true">
+                                <span className="meter-fill" style={{ width: `${rate * 100}%` }} />
+                              </span>
+                              {formatPercent(rate)}
+                            </span>
+                          </Table.Cell>
+                        </Table.Row>
+                      );
+                    })}
+                  </Table.Body>
+                </Table.Content>
+              </Table.ScrollContainer>
+            </Table>
           )}
         </Card>
       </div>
-
-    </>
+    </div>
   );
 }
 

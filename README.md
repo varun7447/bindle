@@ -19,9 +19,15 @@ Operational lists in **Runs**, **Sessions**, **Alerts** and the **Evals** worksp
 
 ![Bindle console: Home (light theme)](docs/images/console-home.png)
 
-**Run details** opens with a summary of what the run did: how many LLM and tool calls, what failed and why, whether a retry worked, possible loops, where the time went, and what it cost. Every line links to its step; the waterfall and the selected step's inputs and outputs are below, with the root-cause step selected by default. Linked runs and context/cache are compact expandable evidence panels, so the diagnosis stays visible while the supporting detail remains one click away. When the failure traces back to an earlier step, the summary names it ("Likely cause: step 3 — lookup_order returned nothing, and step 4 answered without it") and selects it: a tool result that came back empty or failed and a later LLM call carried on without it, a tool the model called with arguments it rejected, the same call failing the same way on every retry, an answer cut off at the model's output token limit, or a prompt that grew too large (often after one huge tool result).
+**Run details** opens with a summary of what the run did: how many LLM and tool calls, what failed and why, whether a retry worked, possible loops, where the time went, and what it cost. Every line links to its step; the waterfall and the selected step's inputs and outputs are below, with the root-cause step selected by default. Linked runs, context/cache and memory/retrieval are compact evidence cards, so the diagnosis stays visible beside the supporting detail. When the failure traces back to an earlier step, the summary names it ("Likely cause: step 3 — lookup_order returned nothing, and step 4 answered without it") and selects it: a tool result that came back empty or failed and a later LLM call carried on without it, a tool the model called with arguments it rejected, the same call failing the same way on every retry, an answer cut off at the model's output token limit, or a prompt that grew too large (often after one huge tool result).
 
 Run details also show compact **agent contract evidence**: passport drift when checks were attached, security and redaction signals, retries, cost completeness and linked proof. The page can copy a payload-free incident handoff or open the run as a dataset for evaluation. These are evidence actions, not model-generated verdicts.
+
+**Turn health** checks the run for deterministic reliability signals: failed or retried steps, tool errors, runaway repetition, missing evidence and contract drift. It reports what needs review without turning an inferred signal into a model-generated verdict.
+
+**Execution lifecycle evidence** records approvals, queued work, handoffs and outbox references alongside the trace. The lifecycle panel shows the observed state transitions and whether an approval or delivery is still pending, failed or complete.
+
+**Trace graphs** connect related runs across queues, approvals, handoffs and linked services. The graph is paired with a text relationship list so the same evidence remains usable without relying on a visual diagram.
 
 **Failure to release** is the console's quality loop: detect a problem, review the evidence, create a durable dataset, add an eval, compare the candidate version and apply the CI release gate. The same workflow rail appears on Home, run details, Evals, dataset details and Agents, so the next action stays visible as the investigation moves.
 
@@ -74,6 +80,13 @@ reuse it locally and in CI:
 Run it with `bindle-proof gate --policy release-policy.json proof.json`.
 Existing `--require-*` flags remain available and can tighten a profile for a
 single invocation. Unknown fields and unsupported policy schemas fail closed.
+Owners and admins can also register immutable, versioned policy profiles in
+Evals → Policies, attach explicit expiring exceptions to a policy version, and
+evaluate a stored Proof Pack through the private API. An exception is never
+silently applied: the caller must select it, and the evaluation records whether
+the result passed, was blocked, or passed with an exception.
+CI can fetch the exact policy profile shape from the registry and pass it
+directly to `bindle-proof gate --policy`.
 
 Proof Packs also include reconciliation status: failed customer evaluators and configured reversal outcomes become explicit contradictions, while observed contract drift remains visible as pending contract evidence rather than being hidden behind a successful final answer. The pack retains the latest matched outcome timestamp and reversal names without copying business payloads.
 
@@ -96,6 +109,8 @@ The `bindle-evaluator` helper generates evaluator keys, signs results locally an
 ![Bindle console: Run details (dark theme)](docs/images/console-trace.png)
 
 **Context and cache** (on runs with several LLM calls) shows each call's prompt size and how much came from the prompt cache, the largest tool results, and plain hints: the prompt grew 25×, only 5% was cached, a 64 KB tool result is carried in every later prompt.
+
+**Memory and retrieval** summarizes retrieval steps in the same run: retrieval count, returned bytes, latency, failures, redactions and the largest result, with each row linked back to its step. It is deterministic and uses the redacted step metadata already stored by Bindle.
 
 **Agents** compares an agent's versions (failure rate, cost per run, p95, steps, cache share, tool errors, each against the previous version), shows how the newest version's path changed ("v2 calls search 3.0× as often per run (2.4 vs 0.8)", tools it started or stopped calling) with a link to compare a recent run of each version, and lists tool health: failures, bad-argument errors (the model misread the schema), latency and result size, for SDK tools, MCP tools and AgentCore Gateway tools alike.
 
@@ -128,6 +143,8 @@ Bindle also defines an internal deployment-profile contract for local, single-ac
 
 **Replay** re-runs one captured LLM call with an edited prompt or another model, using a provider key you paste for that request only (never stored), and shows the answer, tokens, cost and latency next to the original.
 
+**Model and provider arena** runs an ephemeral replay matrix with customer-supplied provider keys, then compares completion, latency and known cost. It reports strict, unambiguous operational leaders only; answer quality remains unknown until a customer evaluator supplies that evidence.
+
 **Agent limits** pause an agent, cap steps or tokens per run, stop a run that calls the same tool with the same arguments more than N times (a loop guard), or set a daily budget. **Stop run** on a run's page stops that one run. They take effect where the agent calls `bindle.check_limits()` (Python) or `checkLimits()` (TypeScript), which raises an error the agent can handle; Bindle never stops an agent anywhere else. The SDK refreshes its settings about once a minute, so a stop or a new limit arrives within about a minute. Budgets use priced spend since 00:00 UTC and notify your alert channels once a day.
 
 **Replay with recorded tools**: **Download for replay** on a run's page saves its input and every tool call (arguments, result, or the error) as a cassette file. `bindle.Cassette` (Python) or `Cassette` (TypeScript) re-runs your agent on that input with each tool answered from the recording, so a prompt, model or code change can be tried on a real failure without touching live systems, and `cassette.report()` shows where the new run took a different path ([`examples/sdk/replay_with_cassette.py`](examples/sdk/replay_with_cassette.py)).
@@ -152,13 +169,26 @@ AWS validation runbook before testing a real account.
 
 **Cost** comes from published list prices (`backend/pricing.json`: Anthropic, OpenAI and effective-dated Google Gemini entries, with each entry's source and date, including long-prompt tiers), or from **Model prices** in Settings, where a workspace enters what it actually pays (discounts, batch, Bedrock, Vertex, Azure or self-hosted models). For Bedrock it shows AWS's public list prices for a region (global and in-region tiers) to copy from. A weekly job (`bindle-prices check`) compares `pricing.json` with the providers' pricing pages and opens an issue when one changes. Cost is computed at the step's event time, so later price changes never rewrite history; the run detail shows the applied price basis when known. Models without a known price are shown as unknown, never estimated.
 
+The optional **LLM gateway** provides an SDK-free integration for local and
+self-hosted deployments. It authenticates the tenant with a Bindle key,
+forwards OpenAI and Anthropic requests without storing provider credentials,
+parses JSON and streaming token usage, computes canonical cost and emits a
+normalized `llm_call` step. It is enabled separately from the normal local
+stack with the Compose `gateway` profile. A separate private deployment can
+send normalized steps to ingest through `BINDLE_GATEWAY_INGEST_URL`. When the
+gateway uses the control-plane
+database, `BINDLE_GATEWAY_MAX_SPEND_USD_HOUR` enables an optional durable
+per-tenant/provider hourly threshold; new calls are blocked after recorded
+spend reaches it, while in-flight calls can finish. Unknown-priced calls are
+never estimated.
+
 Design rationale, colors and accessibility checks: [`docs/design/console.md`](docs/design/console.md). Brand colors, type and logo rules: [`brand/BRAND.md`](brand/BRAND.md).
 
 ## Repository layout
 
 | Path | What it is |
 |---|---|
-| [`backend/`](backend/) | Go services: `bindle-ingest`, `bindle-api`, `bindle-processor`, `bindle-alerts`, `bindle-migrate`, and the operator tool `bindle-admin` (feature flags, secret re-encryption) |
+| [`backend/`](backend/) | Go services: `bindle-ingest`, optional `bindle-gateway`, `bindle-api`, `bindle-processor`, `bindle-alerts`, `bindle-migrate`, and the operator tool `bindle-admin` (feature flags, secret re-encryption) |
 | [`console/`](console/) | Next.js console |
 | [`brand/`](brand/) | Brand guide ([`BRAND.md`](brand/BRAND.md): colors, step-type palette, type, logo rules, voice), design tokens (`tokens.css`, `tokens.json`) and logo files |
 | [`site/`](site/) | Product website: plain HTML, one stylesheet on the brand tokens, no build step ([preview and deploy](site/README.md)) |
@@ -181,6 +211,20 @@ make up          # local stack: OpenSearch, PostgreSQL, ingest, API, alerts
 make console     # console at http://localhost:3000 (signed in as the local dev workspace)
 make demo        # send demo runs, including one with a runaway loop
 ```
+
+To run the optional local LLM gateway, set at least one provider base URL in
+`deploy/local/.env`, then start its profile:
+
+```bash
+docker compose -f deploy/local/compose.yaml --profile gateway up --build gateway
+```
+
+It listens on `127.0.0.1:8090`; route requests through `/openai/...` or
+`/anthropic/...` and provide both the Bindle key and the provider's normal
+credential header. Provider credentials are passed through and are not stored.
+For a separate private deployment, set `BINDLE_GATEWAY_INGEST_URL` to the
+ingest service's internal `/v1/internal/steps` endpoint; the gateway forwards
+only normalized, payload-free steps using the request's Bindle credential.
 
 Then point any agent at it:
 

@@ -26,7 +26,7 @@ export default async function ConnectPage({
       </div>
 
       <div className="grid-2">
-        <Card className="panel settings-surface-card" variant="default">
+        <Card className="settings-surface-card" variant="default">
           <nav className="chips" aria-label="Framework">
             {FRAMEWORKS.map((f) => (
               <Link key={f.id} href={`/settings/connect?fw=${f.id}`} scroll={false} aria-current={f.id === fw.id ? 'true' : undefined}>
@@ -62,10 +62,10 @@ export default async function ConnectPage({
         </Card>
 
         <div className="stack">
-          <Card className="panel settings-surface-card" variant="default" aria-label="First trace">
+          <Card className="settings-surface-card" variant="default" aria-label="First trace">
             <WaitForTrace />
           </Card>
-          <Card className="panel settings-surface-card" variant="default">
+          <Card className="settings-surface-card" variant="default">
             <h2>What gets captured</h2>
             <ul className="sub" style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 6 }}>
               <li>Every LLM call, tool call, retrieval, decision, retry and handoff as a step in one trace.</li>

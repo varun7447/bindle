@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Card, Table } from '@heroui/react';
 import { Breadcrumbs } from '@heroui/react';
 import { notFound } from 'next/navigation';
 import { LayersIcon } from '@/components/Icons';
@@ -8,6 +9,7 @@ import { requireSession } from '@/lib/auth';
 import { overall, passRate } from '@/lib/evals';
 import { formatCost, formatCount, formatDuration, formatPercent, formatTime } from '@/lib/format';
 import { DatasetItemsDataTable } from '@/components/DataTables';
+import { ConsoleTable } from '@/components/ConsoleTable';
 import { AddRunsForm, DatasetButtons } from '../../Forms';
 import { PageHeader } from '@/components/PageHeader';
 import { EvalsNav } from '@/components/EvalsNav';
@@ -28,7 +30,7 @@ export default async function DatasetPage({ params }: { params: Promise<{ id: st
   const failureMessages = Object.fromEntries(failing.entries());
 
   return (
-    <>
+    <div className="heroui-quality-route">
       <PageHeader
         icon={<LayersIcon />}
         eyebrow="Preserved evidence"
@@ -47,7 +49,7 @@ export default async function DatasetPage({ params }: { params: Promise<{ id: st
         <ApiErrorPanel error={ds.error} />
       ) : (
         <>
-          <section className="panel stack" style={{ marginBottom: 16 }}>
+          <Card className="stack dataset-controls-card" variant="default" style={{ marginBottom: 16 }}>
             <div className="section-title section-title-rich">
               <div className="section-title-copy">
                 <h2>Dataset controls</h2>
@@ -74,30 +76,26 @@ export default async function DatasetPage({ params }: { params: Promise<{ id: st
                   Last run {formatTime(latest.created_at)} on {formatCount(latest.items)} runs:{' '}
                   <b>{overall(latest.tallies) === null ? 'nothing graded' : `${formatPercent(overall(latest.tallies)!)} passed`}</b>
                 </div>
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Check</th>
-                      <th className="num">Passed</th>
-                      <th className="num">Failed</th>
-                      <th className="num">
-                        Skipped
-                      </th>
-                      <th className="num">Pass rate</th>
-                    </tr>
-                  </thead>
-                  <tbody>
+                <ConsoleTable ariaLabel="Dataset check results" className="quality-table">
+                  <Table.Header>
+                    <Table.Column isRowHeader>Check</Table.Column>
+                    <Table.Column className="num">Passed</Table.Column>
+                    <Table.Column className="num">Failed</Table.Column>
+                    <Table.Column className="num">Skipped</Table.Column>
+                    <Table.Column className="num">Pass rate</Table.Column>
+                  </Table.Header>
+                  <Table.Body>
                     {latest.tallies.map((t) => (
-                      <tr key={t.scorer_id}>
-                        <td>{t.name}</td>
-                        <td className="num">{formatCount(t.passed)}</td>
-                        <td className="num">{t.failed ? <span className="badge badge-failed">{formatCount(t.failed)}</span> : '0'}</td>
-                        <td className="num">{formatCount(t.skipped)}</td>
-                        <td className="num">{passRate(t) === null ? '–' : formatPercent(passRate(t)!)}</td>
-                      </tr>
+                      <Table.Row key={t.scorer_id} id={t.scorer_id}>
+                        <Table.Cell>{t.name}</Table.Cell>
+                        <Table.Cell className="num">{formatCount(t.passed)}</Table.Cell>
+                        <Table.Cell className="num">{t.failed ? <span className="badge badge-failed">{formatCount(t.failed)}</span> : '0'}</Table.Cell>
+                        <Table.Cell className="num">{formatCount(t.skipped)}</Table.Cell>
+                        <Table.Cell className="num">{passRate(t) === null ? '–' : formatPercent(passRate(t)!)}</Table.Cell>
+                      </Table.Row>
                     ))}
-                  </tbody>
-                </table>
+                  </Table.Body>
+                </ConsoleTable>
                 <p className="sub" style={{ margin: '6px 0 0' }}>
                   Skipped: the check couldn&apos;t apply, for example no output was captured or a model had no known price.
                 </p>
@@ -105,10 +103,10 @@ export default async function DatasetPage({ params }: { params: Promise<{ id: st
             ) : (
               <div className="sub">Checks haven&apos;t been run on this dataset yet.</div>
             )}
-          </section>
+          </Card>
 
           {calibration?.ok ? (
-            <section className="panel" style={{ marginBottom: 16 }} aria-labelledby="calibration-heading">
+            <Card className="dataset-calibration-card" variant="default" style={{ marginBottom: 16 }} aria-labelledby="calibration-heading">
               <div className="section-title">
                 <div>
                   <h2 id="calibration-heading">Evaluator calibration</h2>
@@ -124,10 +122,10 @@ export default async function DatasetPage({ params }: { params: Promise<{ id: st
                 <div><span className="sub">Pair comparisons</span><b>{formatCount(calibration.data.calibration.comparisons)}</b></div>
                 <div><span className="sub">Mean score delta</span><b>{calibration.data.calibration.score_comparisons ? formatPercent(calibration.data.calibration.mean_score_delta) : 'No score overlap'}</b></div>
               </div>
-            </section>
+            </Card>
           ) : null}
 
-          <section className="panel panel-flush" aria-labelledby="items-h">
+          <Card className="bindle-card-flush dataset-runs-card" variant="default" aria-labelledby="items-h">
             <div className="section-title section-title-rich">
               <div className="section-title-copy">
                 <h2 id="items-h">Runs ({formatCount(ds.data.items.length)})</h2>
@@ -143,10 +141,10 @@ export default async function DatasetPage({ params }: { params: Promise<{ id: st
             ) : (
               <DatasetItemsDataTable datasetId={id} items={ds.data.items} failureMessages={failureMessages} />
             )}
-          </section>
+          </Card>
         </>
       )}
       </div>
-    </>
+    </div>
   );
 }

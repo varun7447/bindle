@@ -1,6 +1,14 @@
 # Plan: SOC 2
 
-Status: proposal, not started. Nothing here is a claim of compliance.
+Status: readiness work started. Nothing here is a claim of compliance.
+
+The first code-side control is now present: migration `040_audit_log.sql`
+adds a tenant-scoped append-only audit table with immutable triggers. API-key
+creation, rotation and revocation now write payload-free audit events in the
+same transaction as the mutation. The remaining work is wiring it into every
+security-relevant mutation, adding customer deletion evidence, operational
+monitoring, backup/restore evidence, CI enforcement, policies, personnel
+controls and an independent audit.
 
 ## Goal
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { Button, Disclosure, Table } from '@heroui/react';
 import { bucketLabel, niceTicks, type Bucket } from '@/lib/chart';
 import { formatCount } from '@/lib/format';
 
@@ -116,29 +117,38 @@ export function RunsChart({ buckets, bucketSeconds }: { buckets: Bucket[]; bucke
           </div>
         </div>
       ) : null}
-      <details className="table-view">
-        <summary>Show as table</summary>
-        <table>
-          <thead>
-            <tr>
-              <th>Bucket (UTC)</th>
-              <th className="num">Runs</th>
-              <th className="num">Failed</th>
-            </tr>
-          </thead>
-          <tbody>
-            {buckets
-              .filter((b) => b.runs > 0)
-              .map((b) => (
-                <tr key={b.start}>
-                  <td>{bucketLabel(b.start, bucketSeconds)}</td>
-                  <td className="num">{b.runs}</td>
-                  <td className="num">{b.failed}</td>
-                </tr>
-              ))}
-          </tbody>
-        </table>
-      </details>
+      <Disclosure className="table-view">
+        <Disclosure.Heading>
+          <Button slot="trigger" variant="ghost" size="sm">
+            Show as table
+            <Disclosure.Indicator />
+          </Button>
+        </Disclosure.Heading>
+        <Disclosure.Content>
+          <Table variant="secondary">
+            <Table.ScrollContainer>
+              <Table.Content aria-label="Runs by time bucket">
+                <Table.Header>
+                  <Table.Column isRowHeader>Bucket (UTC)</Table.Column>
+                  <Table.Column className="text-right">Runs</Table.Column>
+                  <Table.Column className="text-right">Failed</Table.Column>
+                </Table.Header>
+                <Table.Body>
+                  {buckets
+                    .filter((b) => b.runs > 0)
+                    .map((b) => (
+                      <Table.Row key={b.start}>
+                        <Table.Cell>{bucketLabel(b.start, bucketSeconds)}</Table.Cell>
+                        <Table.Cell className="text-right">{b.runs}</Table.Cell>
+                        <Table.Cell className="text-right">{b.failed}</Table.Cell>
+                      </Table.Row>
+                    ))}
+                </Table.Body>
+              </Table.Content>
+            </Table.ScrollContainer>
+          </Table>
+        </Disclosure.Content>
+      </Disclosure>
     </div>
   );
 }

@@ -23,6 +23,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -163,6 +164,8 @@ func run(log *slog.Logger) error {
 		Normalizer:   &normalize.Normalizer{Prices: prices, Redactor: redact.Default(), MaxPayloadBytes: maxPayload},
 		Limiter:      limiter,
 		Out:          submit,
+		Lifecycle:    lifecycleSink(controlDB),
+		Approvals:    approvalSink(controlDB),
 		MaxBodyBytes: int64(envFloat("BINDLE_MAX_BODY_BYTES", 8<<20)),
 		Log:          log,
 	}
@@ -172,6 +175,9 @@ func run(log *slog.Logger) error {
 
 	mux := http.NewServeMux()
 	mux.Handle("/v1/traces", h)
+	mux.Handle("/v1/internal/steps", &ingest.InternalStepsHandler{
+		Keys: keys, Out: submit, MaxBodyBytes: int64(envFloat("BINDLE_INTERNAL_STEPS_MAX_BODY_BYTES", 1<<20)), Log: log,
+	})
 	// OTLP logs: only gen_ai.evaluation.result events are kept (as scores).
 	logs := *h
 	logs.Logs = true
@@ -235,6 +241,20 @@ func run(log *slog.Logger) error {
 	drain() // write buffered steps before exit
 	log.Info("bindle-ingest stopped")
 	return nil
+}
+
+func lifecycleSink(db *sql.DB) ingest.LifecycleSink {
+	if db == nil {
+		return nil
+	}
+	return &control.LifecycleIngestor{DB: db}
+}
+
+func approvalSink(db *sql.DB) ingest.ApprovalSink {
+	if db == nil {
+		return nil
+	}
+	return &control.ApprovalIngestor{DB: db}
 }
 
 func env(k, def string) string {
