@@ -19,15 +19,15 @@ type Candidate struct {
 }
 
 type Metric struct {
-	ID              string  `json:"id"`
-	Label           string  `json:"label,omitempty"`
-	Status          string  `json:"status"`
-	LatencyMs       float64 `json:"latency_ms,omitempty"`
-	LatencyDeltaMs  float64 `json:"latency_delta_ms,omitempty"`
-	CostUSD         float64 `json:"cost_usd"`
-	CostKnown       bool    `json:"cost_known"`
-	CostDeltaUSD    float64 `json:"cost_delta_usd,omitempty"`
-	OutputChanged   bool    `json:"output_changed,omitempty"`
+	ID             string  `json:"id"`
+	Label          string  `json:"label,omitempty"`
+	Status         string  `json:"status"`
+	LatencyMs      float64 `json:"latency_ms,omitempty"`
+	LatencyDeltaMs float64 `json:"latency_delta_ms,omitempty"`
+	CostUSD        float64 `json:"cost_usd"`
+	CostKnown      bool    `json:"cost_known"`
+	CostDeltaUSD   float64 `json:"cost_delta_usd,omitempty"`
+	OutputChanged  bool    `json:"output_changed,omitempty"`
 }
 
 type Summary struct {
