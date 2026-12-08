@@ -299,8 +299,10 @@ func (s *Store) ListAlertEvents(ctx context.Context, tenant string, limit, offse
 		SELECT ranked.id, ranked.rule_id, ranked.kind, ranked.summary, ranked.trace_id,
 			ranked.details, ranked.delivery, ranked.fired_at,
 			ranked.group_first_fired_at, ranked.group_count,
-			COALESCE(i.id, ''), COALESCE(i.status, 'open'),
-			COALESCE(i.assigned_to, ''), COALESCE(i.note, '')
+			COALESCE(i.id, '') AS incident_id,
+			COALESCE(i.status, 'open') AS incident_status,
+			COALESCE(i.assigned_to, '') AS assigned_to,
+			COALESCE(i.note, '') AS incident_note
 		FROM ranked
 		LEFT JOIN control.alert_incidents i
 			ON i.tenant_id = ranked.tenant_id
